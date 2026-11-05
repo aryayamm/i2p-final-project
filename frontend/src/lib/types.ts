@@ -1,0 +1,115 @@
+export type Rating = { average: number | null; count: number };
+export type Person = {
+  id: string;
+  username: string;
+  display_name: string;
+  university: string;
+  verified: boolean;
+  seed_data: boolean;
+  ratings: { buyer: Rating; seller: Rating };
+};
+export type SessionUser = Omit<Person, "ratings" | "seed_data"> & {
+  email: string;
+  contact_method: string;
+  contact_value: string;
+};
+export type Photo = {
+  id: string;
+  url: string;
+  thumbnail_url: string;
+  width: number;
+  height: number;
+};
+export type Estimate = {
+  id: string;
+  low: number;
+  high: number;
+  explanation: string;
+  label: string;
+};
+export type Listing = {
+  id: string;
+  title: string;
+  description: string;
+  category: string;
+  condition: string;
+  pickup_note: string;
+  kind: "negotiable" | "auction";
+  price: number;
+  minimum_increment: number | null;
+  ends_at: string | null;
+  status: string;
+  current_price: number;
+  highest_bid: number | null;
+  has_bids: boolean;
+  seed_data: boolean;
+  seller: Person;
+  images: Photo[];
+  estimate: Estimate | null;
+  transaction_ids: string[];
+  contact_method?: string;
+  contact_value?: string;
+};
+export type Wanted = {
+  id: string;
+  title: string;
+  description: string;
+  category: string;
+  budget: number | null;
+  status: "open" | "closed";
+  owner: Person;
+  seed_data: boolean;
+  created_at: string;
+  contact_method?: string;
+  contact_value?: string;
+};
+export type PageResult<T> = {
+  items: T[];
+  total: number;
+  page: number;
+  page_size: number;
+};
+export type Bid = {
+  id: string;
+  amount: number;
+  created_at: string;
+  bidder: Person;
+};
+export type Contact = { method: string; value: string };
+export type Transaction = {
+  id: string;
+  status: string;
+  price: number;
+  seller_confirmed: boolean;
+  buyer_confirmed: boolean;
+  listing: Listing;
+  seller: Person;
+  buyer: Person;
+  seller_contact: Contact;
+  buyer_contact: Contact;
+  reviews: { author_id: string; rating: number; body: string }[];
+};
+export type Profile = Person & {
+  listings: Listing[];
+  wanted_posts: Wanted[];
+  completed_sold: number;
+  completed_bought: number;
+  contact_method?: string;
+  contact_value?: string;
+  transactions: { id: string; title: string; price: number; status: string }[];
+  reviews: {
+    id: string;
+    rating: number;
+    body: string;
+    role: string;
+    author: Person;
+    listing_id: string;
+    created_at: string;
+  }[];
+};
+export type Config = {
+  dev_mode: boolean;
+  domains: string[];
+  categories: string[];
+  conditions: string[];
+};

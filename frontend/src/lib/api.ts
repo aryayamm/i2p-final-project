@@ -1,0 +1,106 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+
+export async function api<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, {
+      ...options,
+      credentials: "same-origin",
+      cache: "no-store",
+      headers:
+        options.body instanceof FormData
+          ? options.headers
+          : { "Content-Type": "application/json", ...options.headers },
+    });
+  } catch {
+    throw new Error(
+      "The API could not be reached. Check that the backend is running and try again.",
+    );
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const detail = data?.detail;
+    throw new Error(
+      Array.isArray(detail)
+        ? detail
+            .map(
+              (item: { loc: string[]; msg: string }) =>
+                `${item.loc.slice(1).join(" ")}: ${item.msg}`,
+            )
+            .join(". ")
+        : typeof detail === "string"
+          ? detail
+          : "The API is unavailable. It may be waking from a cold start; try again shortly.",
+    );
+  }
+  return data as T;
+}
+export function send<T>(path: string, data?: unknown, method = "POST") {
+  return api<T>(path, {
+    method,
+    body: data === undefined ? undefined : JSON.stringify(data),
+  });
+}
+export function useResource<T>(path: string | null) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [revision, setRevision] = useState(0);
+  const reload = useCallback(() => setRevision((value) => value + 1), []);
+  useEffect(() => {
+    let alive = true;
+    if (!path) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    api<T>(path)
+      .then((value) => {
+        if (alive) {
+          setData(value);
+          setError("");
+        }
+      })
+      .catch((error) => {
+        if (alive) setError(error.message);
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [path, revision]);
+  return { data, error, loading, reload };
+}
+export function useAction() {
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function run(action: () => Promise<void>) {
+    setError("");
+    setBusy(true);
+    try {
+      await action();
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "This action failed. Try again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { error, busy, run, setError };
+}
+export const money = (value: number) => `NT$${value.toLocaleString("en-US")}`;
+export const taipei = (value: string) =>
+  new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Taipei",
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(value));

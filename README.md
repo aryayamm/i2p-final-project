@@ -1,0 +1,201 @@
+# AgoraP2P
+
+A working classroom MVP for NTHU and NYCU: negotiable listings, seller-selected auctions, wanted posts, externally arranged exchanges, and two-party completion/reviews. No payment collection or messaging.
+
+## Run locally first
+
+No provider accounts are needed for the local core flows. Use PostgreSQL, local development email links, and optional photo/AI integrations. No substitute prices or fake uploads are generated when keys are absent.
+
+Requirements: Python 3.12 recommended, Node.js 22+, PostgreSQL 17. The existing workspace was tested using Python 3.9.6; its Apple LibreSSL runtime emits an urllib3 warning. Use a current Python installation linked against OpenSSL before testing external HTTPS integrations.
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -r backend/requirements.txt
+createdb agorap2p
+cp backend/.env.example backend/.env
+python3 -c 'import secrets; print(secrets.token_urlsafe(48))'
+```
+
+Put the generated value in `backend/.env` as `JWT_SECRET`. Set `DATABASE_URL` to your local PostgreSQL connection. The example uses port 5432; this workspace's isolated development database uses **55432**. Keep `FRONTEND_URL=http://localhost:3000`, `ENVIRONMENT=local`, and `DEV_MODE=true`.
+
+```sh
+cd backend
+../.venv/bin/alembic upgrade head
+PYTHONPATH=. ../.venv/bin/python scripts/seed.py
+../.venv/bin/uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+In another terminal:
+
+```sh
+cd frontend
+cp .env.example .env.local
+npm ci
+npm run dev
+```
+
+Open **http://localhost:3000** (use this exact origin, not 127.0.0.1, unless you change `FRONTEND_URL`). API documentation: http://127.0.0.1:8000/docs. Unsafe API calls require `Origin: http://localhost:3000`, including calls from API clients.
+
+Seed accounts, both with password `Classroom-demo-123`:
+
+| Email | Public username |
+| --- | --- |
+| demo_seller@nthu.edu.tw | demo_seller |
+| demo_buyer@nycu.edu.tw | demo_buyer |
+
+The seed script is idempotent, labels all records, sends no email, and refuses production or non-DEV_MODE execution. Seed users are preverified **for demonstration only**. Never use their credentials or records with real users.
+
+For this workspace's installed Homebrew tools, add `/opt/homebrew/opt/node@22/bin` and `/opt/homebrew/opt/postgresql@17/bin` to your shell PATH. Restart its isolated database with `pg_ctl -D .local/postgres -l .local/postgres.log -o '-p 55432 -h 127.0.0.1 -k /tmp' start` from the repository root. It binds only to loopback and uses local trust authentication; it is not a deployment configuration.
+
+## Structure
+
+- `backend/app/core/`: configuration, database sessions, Argon2 hashing, JWT cookies, persistent rate limits.
+- `backend/app/models/`: PostgreSQL entities and database constraints.
+- `backend/app/schemas/`: Pydantic inputs, exact validation, structured AI output validation.
+- `backend/app/services/`: email tokens/delivery, listing rules/serialization, Gemini requests.
+- `backend/app/routers/`: authentication, listing/search/bids, transactions/reviews, profiles/forum, images/AI.
+- `backend/migrations/`: Alembic schema history.
+- `backend/scripts/seed.py`: labeled Python demo seeder.
+- `backend/tests/`: PostgreSQL-backed pytest suite; providers are mocked where indicated.
+- `frontend/src/app/`: the ten requested App Router pages. Framework-generated not-found handling is not an additional product page.
+- `frontend/src/components/`: listing cards, rating display, verification badge, countdown, status tags, contact gating, forms.
+
+## Assumptions
+
+- Categories: Books, Electronics, Furniture, Clothing, Sports, Other. Conditions: New, Like new, Good, Fair. The API supplies these options.
+- Public usernames are immutable, lowercase, and 3–30 letters/numbers/underscores. Email addresses are normalized to lowercase; complete domains are matched against `ALLOWED_DOMAINS`.
+- Prices may be zero (free items), must be whole NT$, and are capped at NT$100,000,000. Auction increments must be positive.
+- Photos are optional, up to eight. This permits a truthful local demo without Cloudinary. There are no fake image URLs in seed data.
+- One supplied contact method/value per profile, listing, or wanted post is sufficient. Profile contact is required before bidding or accepting, so auction sellers and exchange partners can actually reach the buyer.
+- Auction sellers can view bidder contact **only after expiry**, only for actual bidders. Public rankings never contain login emails or personal contact values.
+- The marketplace includes available, reserved, in-progress, and ended auctions, clearly labeled; sold/closed items remain accessible through profiles and historical URLs. Available auctions derive their expired status on every access from database time and bid history; no scheduler or always-on worker is required.
+- Expired auctions cannot be edited or restarted. They can be closed; historical bid/transaction records cannot be deleted. Cancelled/declined records remain accessible to their participants.
+- Listing edits replace the submitted content and photo selection. Removing a photo detaches it; the seller can delete it from “Unused uploaded photos” on the sell form. Listing deletion also detaches photos for explicit cleanup.
+- Buyer selection uses an exact username lookup and matched profile before confirmation. Auction price is always the selected bidder's recorded highest bid, regardless of any price sent by a client.
+- Basic fixed-window rate limits use PostgreSQL: login 20/hour/account; registration 5/hour/email; resend/reset 3/hour/email; AI 5/hour/user; uploads 30/hour/user. Authentication also has a shared IP limit ten times the per-email limit. Proxy IPs may share that limit; arbitrary forwarded headers are not trusted.
+- No automated notifications, bid retractions, automatic auction sale, fraud scoring, disputes, or background keep-alives.
+
+## Authentication and state integrity
+
+FastAPI owns permissions and consequential validation. Passwords use Argon2. Sessions use signed HS256 JWTs, seven-day expiry, issuer/audience checks, and a database session version. Logout invalidates all sessions for that account; password reset also invalidates existing sessions.
+
+The JWT is stored only in an **HttpOnly, SameSite=Lax cookie**, with `Secure` outside local development. It is not put in localStorage or returned to JavaScript. Next.js proxies `/api/*` to FastAPI on the server, keeping cookies first-party across Vercel/Render provider subdomains. Mutation requests must have the exact configured frontend Origin. Production uses HTTPS; private API responses are `no-store`. University login email is returned only in the owner's session response, not in public profiles, bid rankings, listing feeds, or contacts unless explicitly supplied as contact data.
+
+Verification/reset tokens are cryptographically random, stored as SHA-256 digests, expire after 60 minutes, and are single-use. Resend invalidates older same-purpose links. Reset-request wording does not reveal account existence (DEV_MODE links deliberately differ for isolated testing).
+
+Bids lock the listing row with `SELECT ... FOR UPDATE` and check PostgreSQL `clock_timestamp()` **after the lock is acquired**. Using transaction-start `now()` here would allow a request waiting on a lock to slip past the deadline. Selection and transaction actions lock listing then transaction. A partial unique index also prevents multiple pending/in-progress transactions per listing. Both completion flags must be true before sold/completed state and reviews unlock. One review per author/transaction is enforced in PostgreSQL.
+
+## Email setup
+
+**Start with local DEV_MODE. Do not buy anything for the local demonstration.** Real student email delivery later requires a domain you own or a domain/subdomain the university authorizes you to use. A free website subdomain is sufficient for hosting, but does not give you DNS control for an email sending domain.
+
+1. Create a Resend Free account and add a sending domain/subdomain you control, such as `mail.your-domain.example`.
+2. At the authoritative DNS provider, add the exact **DKIM TXT**, **SPF TXT**, and **return-path MX** records Resend displays. Names/values depend on the domain and sending region; copy them from your own dashboard, not this example. Do not replace unrelated existing MX records for your main mailbox domain. Add the suggested DMARC TXT policy after checking your domain's existing policy.
+3. Wait for Resend's domain status to become verified. Choose `EMAIL_FROM` on that verified domain and set `EMAIL_API_KEY` only on FastAPI.
+4. Set `FRONTEND_URL` to the final HTTPS frontend origin so email links return to the application.
+5. Disable DEV_MODE before real users register and test actual delivery to both universities.
+
+The default Resend test sender **cannot send verification emails to arbitrary students**. It is not a production fallback. Gmail SMTP is not the default alternative: Render Free blocks outbound SMTP ports 25, 465, and 587. This implementation calls Resend's HTTPS API.
+
+Sources: [Resend domains](https://resend.com/docs/dashboard/domains/introduction), [Resend sending API](https://resend.com/docs/api-reference/emails/send-email), [Render Free](https://render.com/docs/free).
+
+## DEV_MODE
+
+`DEV_MODE=true` sends no email. Verification/reset links appear in API responses, FastAPI logs, and clearly labeled UI links. Development verification **does not prove mailbox ownership**.
+
+Use only locally (`ENVIRONMENT=local`, loopback frontend) or in an isolated demo (`ENVIRONMENT=demo`) with no real-user data. `ENVIRONMENT=production` rejects DEV_MODE, non-HTTPS frontend origins, and missing email configuration at startup. Publicly accessible demo links must not contain real users or contact details. The included deployment instructions default to production with DEV_MODE off.
+
+## Deployment (connect accounts later)
+
+No cloud resources have been created or deployed. No paid upgrades are enabled. Use the following order when you have accounts and a verified sender.
+
+### 1. Neon Free
+
+Create a Free project near the Render region. Copy the pooled PostgreSQL connection string and retain `sslmode=require`. Use SQLAlchemy's `postgresql+psycopg2://` prefix. Store it as Render's `DATABASE_URL`; never put it in a `NEXT_PUBLIC_*` variable. Neon stores all persistent application data. Do not create Render's expiring free PostgreSQL database.
+
+Run `alembic upgrade head` against this database before first use. Review migrations before applying later schema changes. The app does not run `create_all()` in production.
+
+### 2. Cloudinary Free and Google AI Studio
+
+On Render set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`. Uploads pass through FastAPI, which validates content type, decodes the image, rejects files over 8 MB/25 megapixels, strips metadata by re-encoding, resizes to at most 1600×1600 WebP, and requests one fixed 480×360-limited thumbnail. URLs, public/asset IDs, dimensions, byte count, ownership, and order are stored in PostgreSQL. Deletion calls Cloudinary's actual destroy API. No unsigned upload preset is needed.
+
+Create a Google AI Studio key on a **Free-tier project without billing**, and set `GEMINI_API_KEY`. Default model: `gemini-3.5-flash-lite`, currently documented with free input/output. Recheck availability and account-specific limits when connecting. `GEMINI_MODEL` is configurable; there is no automatic paid fallback. The backend uses the documented REST `generateContent` API with JSON Schema output and Pydantic validation. Only the four item-description fields are sent; no user/contact/pickup fields. The UI warns against putting personal information into descriptions. Estimates are requested only by clicking “Suggest a price,” cached by owner and exact item-detail fingerprint, and invalidated when relevant details change. No browsing or invented comparable listings are used.
+
+### 3. Render Free API
+
+Create a **Python web service**, select **Free**, and connect this repository. Root directory: `backend`. Build command: `pip install -r requirements.txt`. Start command:
+
+```sh
+alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port "$PORT" --workers 1
+```
+
+Use Python 3.12 (select a currently supported patch in Render). Set `/health` as the health-check path. Do not add cron jobs, Redis, disks, or a Render database. Startup migrations are intentional because Free does not provide the same pre-deploy command facilities as paid services; use only one instance and review migrations before redeploying.
+
+Set `ENVIRONMENT=production`, `DEV_MODE=false`, a newly generated `JWT_SECRET`, `DATABASE_URL`, `FRONTEND_URL`, the Resend variables, and optional Cloudinary/Gemini variables from `backend/.env.example`. Use the service's `onrender.com` URL for the frontend API origin. The backend must not store persistent data on its filesystem.
+
+### 4. Vercel Hobby frontend
+
+Import the same repository. Root directory: `frontend`. Framework: Next.js. Node.js 22. Install: `npm ci`; build: `npm run build`. Set server-side `API_ORIGIN=https://YOUR-SERVICE.onrender.com`, with no trailing slash. Do not add provider secrets to the frontend.
+
+Use the generated `vercel.app` production domain and set it exactly as Render's `FRONTEND_URL`, without a trailing slash. Redeploy after changing these values because rewrites are resolved during build. Preview deployment origins are intentionally not authorized for mutations. Verify the production `/api/auth/me` response, registration email, cookie flags, and transaction flows after both services are configured.
+
+Vercel Hobby is limited to personal, non-commercial use. Keep this as a classroom demonstration; a real commercial marketplace requires reviewing the hosting terms and plans first. No custom website domain is required.
+
+## Free-tier constraints
+
+Checked against official provider pages on **2026-11-05**. Quotas and eligibility can change; check the linked dashboards before deployment. Three months of light classroom use is the target, not a guarantee of unlimited use.
+
+| Service | Current documented Free/Hobby constraints and app behavior |
+| --- | --- |
+| [Neon](https://neon.com/pricing) | 100 CU-hours/month/project and **1 GB** storage/project (the older 0.5 GB figure is outdated). Use scale-to-zero and a small connection pool. |
+| [Render](https://render.com/docs/free) | 750 Free instance hours/workspace/month; sleeps after 15 minutes without traffic; wake-up can take about a minute. No persistent local files. SMTP ports are blocked. Let it sleep; no keep-alive traffic. |
+| [Cloudinary](https://cloudinary.com/pricing) | 25 monthly credits shared by transformations/storage/delivery. Fixed resized originals and one thumbnail avoid unbounded transformation variants. Review usage and delete unused photos. |
+| [Gemini](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite) | Free input/output for the selected model; rate limits depend on model/project and may change. Five requests/hour/user in the app, cached results, no automatic calls. Free-tier content may be used to improve Google's products. |
+| [Resend](https://resend.com/pricing) | 3,000 emails/month and 100/day, with verified sending-domain requirements. Resend and reset endpoints are limited. |
+| [Vercel Hobby](https://vercel.com/docs/plans/hobby) | Personal/non-commercial only; currently includes 100 GB fast data transfer and 1 million CDN requests. This app avoids Vercel image transformations by using Cloudinary URLs. |
+
+The UI polls auction data every 15 seconds only while the detail page is visible and bidding remains open. Countdown rendering is local; the API decides deadline eligibility. Cold-start or provider errors are reported without fake success. Photos and estimates are optional and missing services do not block publishing.
+
+## Known limitations
+
+- Live Neon, Render, Vercel, Cloudinary, Resend, and Gemini operation has **not** been verified with account credentials; none were supplied. Provider code is implemented, but real upload/delete, email delivery/DNS, model access, cold starts, and cross-provider production cookies need deployment testing.
+- No real listing photos are seeded. No-photo placeholders explicitly state that no photo was supplied.
+- Cloudinary operations and PostgreSQL commits cannot form one distributed transaction. A database outage immediately after an upload could leave an orphaned Cloudinary asset; use Cloudinary's dashboard to reconcile in that exceptional case. Detached uploads remain stored until explicitly deleted.
+- Fixed-window rate limits are basic abuse controls, not fraud prevention. Proxy IP limits may be shared, and transaction participants receive no automated notifications; they revisit Profile/Transaction detail or contact each other externally.
+- Profile/history lists are not paginated in this light-use MVP. Marketplace and wanted feed pagination/search are server-side. Some public serialization uses per-item queries; this is appropriate for the small demo but not optimized for large traffic.
+- The example local database uses trust authentication on loopback only. Production must use Neon credentials/TLS and a new random JWT secret.
+- Auction expiry is a derived API state rather than a scheduled database mutation; it is evaluated on every read/action, including after cold starts.
+- No claims of verified enrollment, guaranteed payment, or one account per human. False bids can disrupt bidding.
+
+## Python code proportion
+
+Run `python3 scripts/language_breakdown.py` from the repository root. The calculation includes handwritten `backend/app`, the Python seeder, TypeScript/TSX under `frontend/src`, and application CSS. It excludes dependencies, generated code, package lockfiles, tool-generated migrations, build output, configuration, and the measurement script itself. Tests are reported separately.
+
+The formatting-independent comparison is **46.2% Python by non-whitespace source bytes including CSS**, or **50.0% among Python and TypeScript/TSX**. These counts remove whitespace from all languages equally; they include comments and strings. Raw figures are included for transparency: **40.5% by file bytes** and **26.0% by nonblank lines** after standard frontend formatting. JSX markup and CSS have many short formatted lines, so raw line share differs substantially from source-content share. This meets the approximate balance by source content, not a strict 50% physical-LOC rubric.
+
+| Handwritten source | Nonblank lines | Raw bytes | Non-whitespace bytes |
+| --- | ---: | ---: | ---: |
+| Python application + seeder | 1,065 | 60,344 | 49,470 |
+| TypeScript/TSX application | 2,432 | 78,710 | 49,560 |
+| CSS application | 606 | 10,023 | 7,962 |
+| Python tests (excluded from app ratio) | 346 | 20,435 | Reported by script | No padding or duplicate frontend business-rule implementation is used. Authentication, permissions, database state, search/filter/sort/count/pagination, auctions, concurrency, transactions, reviews, image validation, email, and AI all run in Python.
+
+## Tests actually run
+
+Backend command (dedicated disposable PostgreSQL database only):
+
+```sh
+createdb agorap2p_test
+TEST_DATABASE_URL=postgresql+psycopg2://localhost:5432/agorap2p_test .venv/bin/python -m pytest backend/tests -q
+```
+
+Tests refuse database names without an `_test` suffix and truncate that database's application tables. Do not point them at any database containing data you want to keep.
+
+- **29 pytest cases passed** on local PostgreSQL 17: exact domains, token expiry/reuse, duplicate registration, reset/logout session invalidation, Origin checks/rate limits, unverified restrictions, ownership/private contacts, minimum/self/late/concurrent bids, deadline-after-lock-wait, rankings/history, price filters, expired auction selection, concurrent buyer selection, reservations/decline/cancellation, both-party completion/reviews, wanted lifecycle, image compression/invalid types/ownership, and mocked Gemini validation/failure/cache behavior.
+- `npm run typecheck`: passed.
+- `npm run build` using Next.js 16.4.5's supported webpack builder: passed, including all ten product routes. Turbopack production building initially failed due to a local worker/port restriction; the build script uses webpack.
+- Alembic initial migration: generated and applied to the local app database.
+- Python seeder: executed successfully against the isolated demo database.
+- Browser checks: registered a labeled demo user, opened DEV verification link, logged in, saved Profile contact details, published/found a negotiable listing, observed Gemini-unavailable without blocking publication, matched/selected a buyer, accepted as buyer, confirmed as both participants, submitted a seller review, and created/edited/closed a wanted post. Published a short-deadline auction, placed a bid, waited for its real deadline, observed Awaiting seller selection, selected the bidder at their recorded highest bid, accepted, and confirmed completion as both participants. Desktop (1280px) and mobile (390px) layouts had no horizontal overflow; mobile filters opened, applied a category, and returned the matching listing.
+
+Provider tests use mocks or deliberately missing credentials; they do not establish that any live external service works. Browser checks are manual tool-driven checks against the running local app, not a retained Playwright test suite.

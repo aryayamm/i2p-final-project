@@ -1,0 +1,374 @@
+"use client";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Upload } from "lucide-react";
+import { api, send, useAction, useResource } from "@/lib/api";
+import type { Config, Estimate, Listing, Photo } from "@/lib/types";
+import { ErrorText, EstimateView, Field, Gate } from "@/components/ui";
+import { useSession } from "@/components/shell";
+
+function Editor({ listing }: { listing?: Listing }) {
+  const { user } = useSession();
+  const router = useRouter();
+  const form = useRef<HTMLFormElement>(null);
+  const action = useAction();
+  const ai = useAction();
+  const config = useResource<Config>("/config");
+  const library = useResource<Photo[]>("/images");
+  const [photos, setPhotos] = useState<Photo[]>(listing?.images || []);
+  const [estimate, setEstimate] = useState<Estimate | null>(
+    listing?.estimate || null,
+  );
+  const [kind, setKind] = useState(listing?.kind || "negotiable");
+  const [preview, setPreview] = useState<string | null>(null);
+  useEffect(
+    () => () => {
+      if (preview) URL.revokeObjectURL(preview);
+    },
+    [preview],
+  );
+  if (listing && listing.seller.id !== user?.id)
+    return <p className="empty">Only the seller can edit this listing.</p>;
+  if (!config.data)
+    return (
+      <div className="content">
+        <ErrorText>{config.error}</ErrorText>
+        <p>Loading listing form…</p>
+      </div>
+    );
+  const deadline = listing?.ends_at
+    ? new Date(new Date(listing.ends_at).getTime() + 8 * 3600000)
+        .toISOString()
+        .slice(0, 16)
+    : "";
+  return (
+    <div className="form-page stack">
+      <h1>{listing ? "Edit listing" : "Sell item"}</h1>
+      <p className="caption">
+        Use item details only in the title and description. Contact information
+        and pickup notes have separate fields.
+      </p>
+      <ErrorText>{action.error || config.error}</ErrorText>
+      <form
+        ref={form}
+        className="stack"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const values = Object.fromEntries(new FormData(event.currentTarget));
+          void action.run(async () => {
+            const payload = {
+              ...values,
+              kind,
+              price: Number(values.price),
+              minimum_increment:
+                kind === "auction" ? Number(values.minimum_increment) : null,
+              ends_at:
+                kind === "auction"
+                  ? new Date(`${values.ends_at}:00+08:00`).toISOString()
+                  : null,
+              image_ids: photos.map((p) => p.id),
+              estimate_id: estimate?.id || null,
+            };
+            const saved = await send<Listing>(
+              listing ? `/listings/${listing.id}` : "/listings",
+              payload,
+              listing ? "PUT" : "POST",
+            );
+            router.push(`/listings/${saved.id}`);
+          });
+        }}
+        onChange={(event) => {
+          if (
+            ["title", "description", "category", "condition"].includes(
+              (event.target as unknown as { name: string }).name,
+            )
+          )
+            setEstimate(null);
+        }}
+      >
+        <Field label="Title">
+          <input
+            name="title"
+            defaultValue={listing?.title}
+            required
+            minLength={3}
+            maxLength={120}
+          />
+        </Field>
+        <Field label="Description">
+          <textarea
+            name="description"
+            defaultValue={listing?.description}
+            required
+            minLength={10}
+            maxLength={5000}
+          />
+        </Field>
+        <div className="form-grid">
+          <Field label="Category">
+            <select name="category" defaultValue={listing?.category || "Books"}>
+              {config.data?.categories.map((value) => (
+                <option key={value}>{value}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Condition">
+            <select
+              name="condition"
+              defaultValue={listing?.condition || "Good"}
+            >
+              {config.data?.conditions.map((value) => (
+                <option key={value}>{value}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Contact method">
+            <input
+              name="contact_method"
+              defaultValue={listing?.contact_method || user?.contact_method}
+              required
+              maxLength={40}
+              placeholder="Phone, Instagram, or another method"
+            />
+          </Field>
+          <Field label="Contact value">
+            <input
+              name="contact_value"
+              defaultValue={listing?.contact_value || user?.contact_value}
+              required
+              maxLength={254}
+            />
+            <span className="caption">
+              Visible only to verified users. Your login email stays private
+              unless you enter it here.
+            </span>
+          </Field>
+        </div>
+        <Field label="Pickup note">
+          <input
+            name="pickup_note"
+            required
+            maxLength={500}
+            defaultValue={listing?.pickup_note}
+          />
+        </Field>
+        <section className="stack">
+          <h2>Photos</h2>
+          <p className="caption">
+            Up to eight JPEG, PNG, or WebP photos, 8 MB each. Photos are resized
+            and stored in Cloudinary. A photo is optional for local demos.
+          </p>
+          <label className="field">
+            <span className="inline">
+              <Upload size={16} strokeWidth={1.5} />
+              Upload photo
+            </span>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              disabled={action.busy || photos.length >= 8}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (!file) return;
+                setPreview(URL.createObjectURL(file));
+                event.target.value = "";
+                void action.run(async () => {
+                  const body = new FormData();
+                  body.append("file", file);
+                  const uploaded = await api<Photo>("/images", {
+                    method: "POST",
+                    body,
+                  });
+                  setPhotos((old) => [...old, uploaded]);
+                  setPreview(null);
+                  library.reload();
+                });
+              }}
+            />
+          </label>
+          {preview && (
+            <div className="photo-editor">
+              <figure>
+                <img src={preview} alt="Selected upload preview" />
+                <figcaption className="caption">
+                  Local preview; not yet attached.
+                </figcaption>
+              </figure>
+            </div>
+          )}
+          <div className="photo-editor">
+            {photos.map((photo) => (
+              <figure key={photo.id}>
+                <img src={photo.thumbnail_url} alt="Listing photo" />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPhotos((items) =>
+                      items.filter((item) => item.id !== photo.id),
+                    )
+                  }
+                >
+                  Remove from listing
+                </button>
+              </figure>
+            ))}
+          </div>
+          {library.data?.filter(
+            (p) => !photos.some((selected) => selected.id === p.id),
+          ).length ? (
+            <details>
+              <summary>Unused uploaded photos</summary>
+              <div className="photo-editor">
+                {library.data
+                  .filter(
+                    (p) => !photos.some((selected) => selected.id === p.id),
+                  )
+                  .map((photo) => (
+                    <figure key={photo.id}>
+                      <img src={photo.thumbnail_url} alt="Unused photo" />
+                      <button
+                        type="button"
+                        disabled={photos.length >= 8}
+                        onClick={() => setPhotos((items) => [...items, photo])}
+                      >
+                        Attach photo
+                      </button>
+                      <button
+                        type="button"
+                        disabled={action.busy}
+                        onClick={() =>
+                          action.run(async () => {
+                            await send(
+                              `/images/${photo.id}`,
+                              undefined,
+                              "DELETE",
+                            );
+                            library.reload();
+                          })
+                        }
+                      >
+                        Delete stored photo
+                      </button>
+                    </figure>
+                  ))}
+              </div>
+            </details>
+          ) : null}
+          <ErrorText>{library.error}</ErrorText>
+        </section>
+        <section className="stack">
+          <h2>Listing type</h2>
+          <Field label="Type">
+            <select
+              value={kind}
+              onChange={(event) =>
+                setKind(event.target.value as "negotiable" | "auction")
+              }
+            >
+              <option value="negotiable">Negotiable</option>
+              <option value="auction">Auction</option>
+            </select>
+          </Field>
+          <Field
+            label={
+              kind === "auction" ? "Starting price (NT$)" : "Asking price (NT$)"
+            }
+          >
+            <input
+              type="number"
+              name="price"
+              min="0"
+              step="1"
+              required
+              defaultValue={listing?.price}
+            />
+          </Field>
+          {kind === "auction" && (
+            <>
+              <Field label="Minimum increment (NT$)">
+                <input
+                  type="number"
+                  name="minimum_increment"
+                  min="1"
+                  step="1"
+                  required
+                  defaultValue={listing?.minimum_increment || ""}
+                />
+              </Field>
+              <Field label="Bidding deadline (Asia/Taipei)">
+                <input
+                  type="datetime-local"
+                  name="ends_at"
+                  required
+                  defaultValue={deadline}
+                />
+              </Field>
+              <p className="caption">
+                The seller selects a buyer after bidding closes. Content and
+                terms are locked after the first bid.
+              </p>
+            </>
+          )}
+        </section>
+        <section className="stack">
+          <h2>AI price estimate</h2>
+          <p className="caption">
+            Optional. Gemini receives only the title, description, category, and
+            condition. Do not include personal information in those fields.
+          </p>
+          <button
+            type="button"
+            disabled={ai.busy}
+            onClick={() =>
+              ai.run(async () => {
+                const values = Object.fromEntries(new FormData(form.current!));
+                setEstimate(
+                  await send<Estimate>("/estimates", {
+                    title: values.title,
+                    description: values.description,
+                    category: values.category,
+                    condition: values.condition,
+                  }),
+                );
+              })
+            }
+          >
+            {ai.busy ? "Requesting estimate…" : "Suggest a price"}
+          </button>
+          <ErrorText>{ai.error}</ErrorText>
+          {estimate && <EstimateView estimate={estimate} />}
+        </section>
+        <button className="primary" disabled={action.busy || !config.data}>
+          {action.busy
+            ? "Saving…"
+            : listing
+              ? "Save listing"
+              : "Publish listing"}
+        </button>
+      </form>
+    </div>
+  );
+}
+function Sell() {
+  const id = useSearchParams().get("listing");
+  const listing = useResource<Listing>(id ? `/listings/${id}` : null);
+  if (id && !listing.data)
+    return (
+      <div className="content">
+        <ErrorText>{listing.error}</ErrorText>
+        {listing.loading && <p>Loading listing…</p>}
+      </div>
+    );
+  return (
+    <Gate>
+      <Editor key={id || "new"} listing={listing.data || undefined} />
+    </Gate>
+  );
+}
+export default function Page() {
+  return (
+    <Suspense fallback={<p className="empty">Loading form…</p>}>
+      <Sell />
+    </Suspense>
+  );
+}
