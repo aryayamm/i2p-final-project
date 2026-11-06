@@ -1,5 +1,7 @@
 # AgoraP2P
 
+I2P final project — Arya, Andrew, and Isaiah.
+
 A working classroom MVP for NTHU and NYCU: negotiable listings, seller-selected auctions, wanted posts, externally arranged exchanges, and two-party completion/reviews. No payment collection or messaging.
 
 ## Run locally first
