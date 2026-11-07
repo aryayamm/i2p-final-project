@@ -56,6 +56,8 @@ def apply_listing(db, listing, data, user):
     for field, value in data.model_dump(exclude={"image_ids", "estimate_id"}).items():
         setattr(listing, field, value)
     listing.estimate_id = estimate_id
+    db.add(listing)
+    db.flush()
     old = db.scalars(select(Image).where(Image.listing_id == listing.id)).all()
     for image in old:
         image.listing_id = None
