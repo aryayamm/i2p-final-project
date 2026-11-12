@@ -8,22 +8,24 @@ from app.core.security import (hasher, DUMMY_HASH, check_password, login_cookie,
 from app.models.entities import User
 from app.schemas.inputs import Register, Login, EmailInput, TokenInput, Reset
 from app.services.email import issue_link, consume_token
+from app.services.market import user_public
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
-def session_user(user):
+def session_user(db, user):
     if not user:
         return None
     return {"id": user.id, "username": user.username, "display_name": user.display_name,
             "verified": user.verified, "university": user.university,
             "email": user.email, "contact_method": user.contact_method,
-            "contact_value": user.contact_value}
+            "contact_value": user.contact_value,
+            "avatar_thumbnail_url": user_public(db, user)["avatar_thumbnail_url"]}
 
 
 @router.get("/me")
-def me(user=Depends(optional_user)):
-    return {"user": session_user(user), "dev_mode": settings.dev_mode}
+def me(user=Depends(optional_user), db=Depends(get_db)):
+    return {"user": session_user(db, user), "dev_mode": settings.dev_mode}
 
 
 @router.post("/register", status_code=201)
@@ -55,7 +57,7 @@ def login(data: Login, request: Request, response: Response, db=Depends(get_db))
     if not user or not valid:
         raise HTTPException(401, "Email or password is incorrect.")
     login_cookie(response, user)
-    return {"user": session_user(user)}
+    return {"user": session_user(db, user)}
 
 
 @router.post("/logout")

@@ -5,6 +5,7 @@ import { money, send, useAction, useResource } from "@/lib/api";
 import type { Transaction } from "@/lib/types";
 import { useSession } from "@/components/shell";
 import {
+  Identity,
   ErrorText,
   Field,
   Gate,
@@ -22,7 +23,11 @@ function TransactionContent({ id }: { id: string }) {
     return (
       <div className="content">
         <ErrorText>{result.error}</ErrorText>
-        {result.loading && <p className="loading" role="status">Loading transaction…</p>}
+        {result.loading && (
+          <p className="loading" role="status">
+            Loading transaction…
+          </p>
+        )}
       </div>
     );
   const buyer = user?.id === tx.buyer.id;
@@ -32,7 +37,11 @@ function TransactionContent({ id }: { id: string }) {
   const act = (name: string) =>
     action.run(async () => {
       await send(`/transactions/${id}/actions`, { action: name });
-      setFeedback(name === "confirm" ? "Your completion confirmation was saved." : `Transaction ${name === "accept" ? "accepted" : name === "decline" ? "declined" : "cancelled"}.`);
+      setFeedback(
+        name === "confirm"
+          ? "Your completion confirmation was saved."
+          : `Transaction ${name === "accept" ? "accepted" : name === "decline" ? "declined" : "cancelled"}.`,
+      );
       result.reload();
     });
   return (
@@ -56,15 +65,11 @@ function TransactionContent({ id }: { id: string }) {
           <dl className="details">
             <dt>Seller</dt>
             <dd>
-              <Link href={`/profile/${tx.seller.id}`}>
-                {tx.seller.display_name} · @{tx.seller.username}
-              </Link>
+              <Identity person={tx.seller} />
             </dd>
             <dt>Buyer</dt>
             <dd>
-              <Link href={`/profile/${tx.buyer.id}`}>
-                {tx.buyer.display_name} · @{tx.buyer.username}
-              </Link>
+              <Identity person={tx.buyer} />
             </dd>
           </dl>
         </section>
@@ -93,6 +98,9 @@ function TransactionContent({ id }: { id: string }) {
           <h2>Reviews</h2>
           {tx.reviews.map((review) => (
             <article key={review.author_id} className="review">
+              <Identity
+                person={review.author_id === tx.buyer.id ? tx.buyer : tx.seller}
+              />
               <p className="caption">
                 {review.author_id === tx.buyer.id
                   ? "Buyer’s review of seller"
@@ -211,7 +219,11 @@ function TransactionContent({ id }: { id: string }) {
         <button onClick={result.reload} disabled={result.loading}>
           Refresh transaction
         </button>
-        {feedback && <p className="success" role="status">{feedback}</p>}
+        {feedback && (
+          <p className="success" role="status">
+            {feedback}
+          </p>
+        )}
         <ErrorText>{action.error || result.error}</ErrorText>
       </aside>
     </div>

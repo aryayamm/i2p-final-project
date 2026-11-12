@@ -44,6 +44,17 @@ class Contact(Input):
 
 class ProfileEdit(Contact):
     display_name: str = Field(min_length=1, max_length=80)
+    bio: str = Field(default="", max_length=500)
+    avatar_image_id: Optional[str] = Field(default=None, max_length=36)
+
+    @field_validator("display_name", "bio")
+    @classmethod
+    def readable_text(cls, value):
+        # Unicode names and punctuation are welcome; invisible control characters are not.
+        import unicodedata
+        if any(unicodedata.category(char).startswith("C") and char not in "\n\t" for char in value):
+            raise ValueError("Use readable text without control characters.")
+        return value
 
 
 class ItemDetails(Input):
@@ -100,6 +111,14 @@ class WantedInput(Contact):
     category: Category
     budget: Optional[int] = Field(default=None, ge=0, le=100000000, strict=True)
     status: Literal["open", "closed"] = "open"
+    image_ids: List[str] = Field(default_factory=list, max_length=8)
+
+    @field_validator("image_ids")
+    @classmethod
+    def distinct_images(cls, value):
+        if len(set(value)) != len(value):
+            raise ValueError("Each photo can only be attached once.")
+        return value
 
 
 class EstimateResult(Input):

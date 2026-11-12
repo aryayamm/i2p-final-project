@@ -4,6 +4,9 @@ export type Person = {
   username: string;
   display_name: string;
   university: string;
+  avatar_thumbnail_url: string | null;
+  avatar_image_id?: string | null;
+  bio?: string;
   verified: boolean;
   seed_data: boolean;
   ratings: { buyer: Rating; seller: Rating };
@@ -51,6 +54,7 @@ export type Listing = {
   contact_value?: string;
 };
 export type Wanted = {
+  images: Photo[];
   id: string;
   title: string;
   description: string;
@@ -96,7 +100,13 @@ export type Profile = Person & {
   completed_bought: number;
   contact_method?: string;
   contact_value?: string;
-  transactions: { id: string; title: string; price: number; status: string }[];
+  transactions: {
+    id: string;
+    title: string;
+    price: number;
+    status: string;
+    other_party: Person;
+  }[];
   reviews: {
     id: string;
     rating: number;

@@ -1,9 +1,19 @@
 "use client";
 import Link from "next/link";
-import { Children, cloneElement, createContext, isValidElement, useContext, useEffect, useId, useState } from "react";
+import {
+  Children,
+  cloneElement,
+  createContext,
+  isValidElement,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { Check, Clock, Star } from "lucide-react";
 import { api, money, useAction } from "@/lib/api";
-import type { Contact, Listing, Rating, Estimate } from "@/lib/types";
+import type { Contact, Listing, Rating, Estimate, Person } from "@/lib/types";
 import { useSession } from "./shell";
 
 export function ErrorText({ children }: { children: React.ReactNode }) {
@@ -25,20 +35,41 @@ export function Field({
   const id = useId();
   const [nativeError, setNativeError] = useState("");
   const controls = Children.toArray(children);
-  const control = controls.find((child) => isValidElement<{ name?: string }>(child) && child.props.name);
-  const name = isValidElement<{ name?: string }>(control) ? control.props.name : undefined;
+  const control = controls.find(
+    (child) => isValidElement<{ name?: string }>(child) && child.props.name,
+  );
+  const name = isValidElement<{ name?: string }>(control)
+    ? control.props.name
+    : undefined;
   const error = (name ? errors[name] : "") || nativeError;
   return (
-    <label className="field" onInvalid={(event) => {
-      event.preventDefault();
-      setNativeError((event.target as HTMLInputElement).validationMessage);
-      const target = event.target as HTMLInputElement;
-      if (target.form?.querySelector(":invalid") === target) target.focus();
-    }} onInput={() => setNativeError("")}>
+    <label
+      className="field"
+      onInvalid={(event) => {
+        event.preventDefault();
+        setNativeError((event.target as HTMLInputElement).validationMessage);
+        const target = event.target as HTMLInputElement;
+        if (target.form?.querySelector(":invalid") === target) target.focus();
+      }}
+      onInput={() => setNativeError("")}
+    >
       <span id={`${id}-label`}>{label}</span>
-      {controls.map((child) => isValidElement(child) && typeof child.type === "string" && ["input", "select", "textarea"].includes(child.type)
-        ? cloneElement(child as React.ReactElement<Record<string, unknown>>, { "aria-labelledby": `${id}-label`, "aria-invalid": error ? true : undefined, "aria-describedby": error ? id : undefined }) : child)}
-      {error && <span id={id} className="field-error" role="alert">{error}</span>}
+      {controls.map((child) =>
+        isValidElement(child) &&
+        typeof child.type === "string" &&
+        ["input", "select", "textarea"].includes(child.type)
+          ? cloneElement(child as React.ReactElement<Record<string, unknown>>, {
+              "aria-labelledby": `${id}-label`,
+              "aria-invalid": error ? true : undefined,
+              "aria-describedby": error ? id : undefined,
+            })
+          : child,
+      )}
+      {error && (
+        <span id={id} className="field-error" role="alert">
+          {error}
+        </span>
+      )}
     </label>
   );
 }
@@ -80,7 +111,9 @@ const statuses: Record<string, string> = {
   declined: "Declined",
 };
 export function StatusTag({ status }: { status: string }) {
-  return <span className={`tag status-${status}`}>{statuses[status] || status}</span>;
+  return (
+    <span className={`tag status-${status}`}>{statuses[status] || status}</span>
+  );
 }
 export function Countdown({ deadline }: { deadline: string }) {
   const [remaining, setRemaining] = useState<number | null>(null);
@@ -103,12 +136,75 @@ export function Countdown({ deadline }: { deadline: string }) {
     </span>
   );
 }
-export function SellerLine({ seller }: { seller: Listing["seller"] }) {
-  return <Link className="seller-line" href={`/profile/${seller.id}`}>
-    @{seller.username} · {seller.ratings.seller.count ? <RatingStars rating={seller.ratings.seller} /> : <span>New seller</span>}
-  </Link>;
+export function Avatar({
+  person,
+  large = false,
+}: {
+  person: Pick<Person, "display_name" | "avatar_thumbnail_url">;
+  large?: boolean;
+}) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [person.avatar_thumbnail_url]);
+  const initials = person.display_name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => Array.from(part)[0])
+    .join("")
+    .toUpperCase();
+  return (
+    <span
+      className={`avatar${large ? " avatar-large" : ""}`}
+      aria-hidden="true"
+    >
+      {person.avatar_thumbnail_url && !failed ? (
+        <img
+          src={person.avatar_thumbnail_url}
+          alt=""
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        initials
+      )}
+    </span>
+  );
 }
-export function ListingCard({ listing }: { listing: Listing }) {
+export function Identity({
+  person,
+}: {
+  person: Pick<
+    Person,
+    "id" | "display_name" | "username" | "avatar_thumbnail_url"
+  >;
+}) {
+  return (
+    <Link className="identity" href={`/profile/${person.id}`}>
+      <Avatar person={person} />
+      <span>
+        {person.display_name} · @{person.username}
+      </span>
+    </Link>
+  );
+}
+export function SellerLine({ seller }: { seller: Listing["seller"] }) {
+  return (
+    <Link className="seller-line" href={`/profile/${seller.id}`}>
+      <Avatar person={seller} /> {seller.display_name} · @{seller.username} ·{" "}
+      {seller.ratings.seller.count ? (
+        <RatingStars rating={seller.ratings.seller} />
+      ) : (
+        <span>New seller</span>
+      )}
+    </Link>
+  );
+}
+export function ListingCard({
+  listing,
+  hideSeller = false,
+}: {
+  listing: Listing;
+  hideSeller?: boolean;
+}) {
   return (
     <article className="listing-card">
       <Link
@@ -147,7 +243,7 @@ export function ListingCard({ listing }: { listing: Listing }) {
               : "asking price"}
           </span>
         </p>
-        <SellerLine seller={listing.seller} />
+        {!hideSeller && <SellerLine seller={listing.seller} />}
         <p className="caption">
           {listing.condition} · {listing.seller.university}
         </p>
@@ -156,11 +252,17 @@ export function ListingCard({ listing }: { listing: Listing }) {
     </article>
   );
 }
-export function ListingGrid({ listings }: { listings: Listing[] }) {
+export function ListingGrid({
+  listings,
+  hideSeller = false,
+}: {
+  listings: Listing[];
+  hideSeller?: boolean;
+}) {
   return listings.length ? (
     <div className="listing-grid">
       {listings.map((item) => (
-        <ListingCard key={item.id} listing={item} />
+        <ListingCard key={item.id} listing={item} hideSeller={hideSeller} />
       ))}
     </div>
   ) : (
@@ -219,7 +321,12 @@ export function EstimateView({ estimate }: { estimate: Estimate }) {
 }
 export function Gate({ children }: { children: React.ReactNode }) {
   const { user, loading } = useSession();
-  if (loading) return <p className="loading" role="status">Checking your session…</p>;
+  if (loading)
+    return (
+      <p className="loading" role="status">
+        Checking your session…
+      </p>
+    );
   if (!user)
     return (
       <p className="empty">
@@ -259,5 +366,47 @@ export function Pagination({
         Next
       </button>
     </div>
+  );
+}
+
+export function BidConfirmation({
+  amount,
+  close,
+  confirm,
+  busy,
+}: {
+  amount: number;
+  close: () => void;
+  confirm: () => void;
+  busy: boolean;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      className="dialog"
+      aria-labelledby="bid-confirmation-title"
+      onCancel={close}
+    >
+      <div className="stack">
+        <h2 id="bid-confirmation-title">Confirm your bid</h2>
+        <p>Place a bid of {money(amount)}?</p>
+        <p>
+          The seller selects a buyer after bidding closes. The highest bid does
+          not guarantee purchase.
+        </p>
+        <div className="row wrap">
+          <button autoFocus disabled={busy} onClick={close}>
+            Cancel
+          </button>
+          <button className="accent" disabled={busy} onClick={confirm}>
+            Confirm bid
+          </button>
+        </div>
+      </div>
+    </dialog>
   );
 }

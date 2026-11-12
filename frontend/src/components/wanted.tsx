@@ -1,10 +1,17 @@
 "use client";
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { money, send, useAction, useResource } from "@/lib/api";
-import type { Config, Wanted } from "@/lib/types";
+import type { Config, Wanted, Photo } from "@/lib/types";
 import { useSession } from "./shell";
-import { ContactButton, ErrorText, FieldErrors, Field, StatusTag } from "./ui";
+import { PhotoPicker } from "./photo-picker";
+import {
+  Identity,
+  ContactButton,
+  ErrorText,
+  FieldErrors,
+  Field,
+  StatusTag,
+} from "./ui";
 
 export function WantedEditor({
   post,
@@ -18,17 +25,24 @@ export function WantedEditor({
   close?: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [photos, setPhotos] = useState<Pick<Photo, "id" | "thumbnail_url">[]>(
+    post?.images || [],
+  );
+  const [uploading, setUploading] = useState(false);
   const config = useResource<Config>("/config");
   const action = useAction();
   const { user } = useSession();
   useEffect(() => {
     if (!inline) dialog.current?.showModal();
   }, []);
-  const content = (<FieldErrors.Provider value={action.fields}>
-      {!inline && <div className="toolbar">
-        <h2>{post ? "Edit wanted post" : "Post wanted item"}</h2>
-        {!inline && <button onClick={close}>Close</button>}
-      </div>}
+  const content = (
+    <FieldErrors.Provider value={action.fields}>
+      {!inline && (
+        <div className="toolbar">
+          <h2>{post ? "Edit wanted post" : "Post wanted item"}</h2>
+          {!inline && <button onClick={close}>Close</button>}
+        </div>
+      )}
       <form
         className="stack"
         onSubmit={(event) => {
@@ -39,6 +53,7 @@ export function WantedEditor({
               post ? `/forum/${post.id}` : "/forum",
               {
                 ...values,
+                image_ids: photos.map((photo) => photo.id),
                 budget: values.budget === "" ? null : Number(values.budget),
               },
               post ? "PUT" : "POST",
@@ -102,20 +117,36 @@ export function WantedEditor({
             defaultValue={post?.contact_value || user?.contact_value}
           />
         </Field>
-        {post && <Field label="Status">
-          <select name="status" defaultValue={post?.status || "open"}>
-            <option value="open">Open</option>
-            <option value="closed">Closed</option>
-          </select>
-        </Field>}
+        <PhotoPicker
+          photos={photos}
+          onChange={setPhotos}
+          onBusy={setUploading}
+        />
+        {post && (
+          <Field label="Status">
+            <select name="status" defaultValue={post?.status || "open"}>
+              <option value="open">Open</option>
+              <option value="closed">Closed</option>
+            </select>
+          </Field>
+        )}
         <ErrorText>{action.error || config.error}</ErrorText>
-        <button className="primary" disabled={action.busy || !config.data}>
+        <button
+          className="primary"
+          disabled={action.busy || uploading || !config.data}
+        >
           {action.busy ? "Saving…" : post ? "Save wanted post" : "Post"}
         </button>
       </form>
-    </FieldErrors.Provider>);
-  return inline ? content : <dialog ref={dialog} className="dialog" onCancel={close}>{content}</dialog>;
-
+    </FieldErrors.Provider>
+  );
+  return inline ? (
+    content
+  ) : (
+    <dialog ref={dialog} className="dialog" onCancel={close}>
+      {content}
+    </dialog>
+  );
 }
 export function WantedPost({
   post,
@@ -144,9 +175,20 @@ export function WantedPost({
           ? `Budget: ${money(post.budget)}`
           : "No budget specified"}
       </p>
-      <Link href={`/profile/${post.owner.id}`}>
-        {post.owner.display_name} · @{post.owner.username}
-      </Link>
+      <Identity person={post.owner} />
+      {post.images.length > 0 && (
+        <div className="wanted-images">
+          {post.images.map((photo) => (
+            <a key={photo.id} href={photo.url} target="_blank" rel="noreferrer">
+              <img
+                src={photo.thumbnail_url}
+                alt={`Reference for ${post.title}`}
+                loading="lazy"
+              />
+            </a>
+          ))}
+        </div>
+      )}
       <details open={expanded || undefined}>
         <summary>View post details</summary>
         <div className="stack">
@@ -157,12 +199,19 @@ export function WantedPost({
       {user?.id === post.owner.id && (
         <button onClick={() => setEdit(true)}>Edit wanted post</button>
       )}
-      {saved && <p className="success" role="status">Wanted post saved.</p>}
+      {saved && (
+        <p className="success" role="status">
+          Wanted post saved.
+        </p>
+      )}
       {edit && (
         <WantedEditor
           post={post}
           close={() => setEdit(false)}
-          done={() => { setSaved(true); reload?.(); }}
+          done={() => {
+            setSaved(true);
+            reload?.();
+          }}
         />
       )}
     </article>

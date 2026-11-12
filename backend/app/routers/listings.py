@@ -6,7 +6,7 @@ from app.core.security import optional_user, verified_user
 from app.models.entities import Listing, User, Bid, Image, Transaction, Estimate
 from app.schemas.inputs import ListingInput, BidInput
 from app.services.market import (require_record, require_owner, listing_public, bid_max,
-                                 listing_status, assert_editable, validate_images, user_public)
+                                 listing_status, assert_editable, validate_images, user_public, prime_public_users)
 from app.services.estimates import fingerprint
 
 router = APIRouter(prefix="/listings", tags=["Listings"])
@@ -39,6 +39,7 @@ def search(q: str = Query("", max_length=120), category: Optional[str] = None,
                 "price_high": price.desc(), "ending": Listing.ends_at.asc().nullslast()}
     items = db.scalars(statement.order_by(ordering[sort], Listing.id)
                        .offset((page - 1) * page_size).limit(page_size)).all()
+    prime_public_users(db, [item.seller_id for item in items])
     return {"items": [listing_public(db, item) for item in items], "total": total,
             "page": page, "page_size": page_size}
 
@@ -130,8 +131,9 @@ def bids(listing_id: str, db=Depends(get_db)):
     require_record(db, Listing, listing_id)
     records = db.scalars(select(Bid).where(Bid.listing_id == listing_id)
                          .order_by(Bid.created_at, Bid.id)).all()
+    prime_public_users(db, [bid.bidder_id for bid in records])
     history = [{"id": bid.id, "amount": bid.amount, "created_at": bid.created_at,
-                "bidder": user_public(db, db.get(User, bid.bidder_id))} for bid in records]
+                "bidder": user_public(db, bid.bidder_id)} for bid in records]
     ranking = {}
     for bid in history:
         ranking[bid["bidder"]["id"]] = bid

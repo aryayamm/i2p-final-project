@@ -81,17 +81,14 @@ export function useResource<T>(path: string | null) {
 }
 export function useAction() {
   const [fields, setFields] = useState<Record<string, string>>({});
-  const [success, setSuccess] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   async function run(action: () => Promise<void>) {
     setError("");
     setFields({});
-    setSuccess("");
     setBusy(true);
     try {
       await action();
-      setSuccess("Changes saved.");
     } catch (error) {
       if (error instanceof ApiError) setFields(error.fields);
       setError(
@@ -103,7 +100,7 @@ export function useAction() {
       setBusy(false);
     }
   }
-  return { error, fields, success, busy, run, setError };
+  return { error, fields, busy, run, setError };
 }
 export const money = (value: number) => `NT$${value.toLocaleString("en-US")}`;
 export const taipei = (value: string) =>

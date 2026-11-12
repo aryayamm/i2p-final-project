@@ -31,15 +31,31 @@ def listing_status(db, listing, at=None):
     return "available"
 
 
+def prime_public_users(db, identifiers):
+    cache = db.info.setdefault("public_users", {})
+    missing = set(identifiers) - cache.keys()
+    if not missing:
+        return
+    people = db.scalars(select(User).where(User.id.in_(missing))).all()
+    avatars = {row.avatar_user_id: row for row in db.scalars(select(Image).where(Image.avatar_user_id.in_(missing)))}
+    ratings = {identifier: {role: {"average": None, "count": 0} for role in ("buyer", "seller")} for identifier in missing}
+    for identifier, role, average, count in db.execute(select(Review.recipient_id, Review.recipient_role,
+            func.avg(Review.rating), func.count(Review.id)).where(Review.recipient_id.in_(missing))
+            .group_by(Review.recipient_id, Review.recipient_role)):
+        ratings[identifier][role] = {"average": round(float(average), 1), "count": count}
+    for person in people:
+        avatar = avatars.get(person.id)
+        cache[person.id] = {"id": person.id, "username": person.username, "display_name": person.display_name,
+            "university": person.university, "verified": person.verified, "bio": person.bio,
+            "seed_data": person.seed_data, "ratings": ratings[person.id],
+            "avatar_thumbnail_url": avatar.thumbnail_url if avatar else None,
+            "avatar_image_id": avatar.id if avatar else None}
+
+
 def user_public(db, user):
-    ratings = {}
-    for role in ("buyer", "seller"):
-        average, count = db.execute(select(func.avg(Review.rating), func.count(Review.id))
-            .where(Review.recipient_id == user.id, Review.recipient_role == role)).one()
-        ratings[role] = {"average": round(float(average), 1) if average is not None else None, "count": count}
-    return {"id": user.id, "username": user.username, "display_name": user.display_name,
-            "university": user.university, "verified": user.verified,
-            "seed_data": user.seed_data, "ratings": ratings}
+    identifier = user if isinstance(user, str) else user.id
+    prime_public_users(db, [identifier])
+    return dict(db.info["public_users"][identifier])
 
 
 def image_public(image):
@@ -61,7 +77,7 @@ def listing_public(db, listing, user=None):
         "minimum_increment", "ends_at", "created_at", "seed_data")}
     output.update(status=listing_status(db, listing), highest_bid=highest,
                   current_price=highest if highest is not None else listing.price,
-                  seller=user_public(db, db.get(User, listing.seller_id)),
+                  seller=user_public(db, listing.seller_id),
                   images=[image_public(image) for image in photos], estimate=None,
                   has_bids=highest is not None, transaction_ids=[])
     if listing.estimate_id:
@@ -89,7 +105,36 @@ def validate_images(db, image_ids, owner_id, listing_id):
     images = []
     for identifier in sorted(image_ids):
         image = require_record(db, Image, identifier, lock=True)
-        if image.owner_id != owner_id or image.listing_id not in (None, listing_id):
+        if image.owner_id != owner_id or image.listing_id not in (None, listing_id) or image.wanted_id or image.avatar_user_id:
             raise HTTPException(403, "A photo does not belong to you or is already used by another listing.")
         images.append(image)
     return images
+
+
+def attach_wanted_images(db, post, image_ids, owner_id):
+    photos = []
+    for identifier in sorted(image_ids):
+        photo = require_record(db, Image, identifier, lock=True)
+        if photo.owner_id != owner_id or photo.listing_id or photo.avatar_user_id or photo.wanted_id not in (None, post.id):
+            raise HTTPException(403, "A photo does not belong to you or is already attached elsewhere.")
+        photos.append(photo)
+    for photo in db.scalars(select(Image).where(Image.wanted_id == post.id)):
+        photo.wanted_id = None
+    for photo in photos:
+        photo.wanted_id = post.id
+        photo.position = image_ids.index(photo.id)
+    db.flush()
+
+
+def attach_avatar(db, user, image_id):
+    photo = require_record(db, Image, image_id, lock=True) if image_id else None
+    if photo and (not user.verified or photo.owner_id != user.id or photo.listing_id or photo.wanted_id or photo.avatar_user_id not in (None, user.id)):
+        raise HTTPException(403, "Choose an unused photo you uploaded with a verified account.")
+    old = db.scalar(select(Image).where(Image.avatar_user_id == user.id).with_for_update())
+    if old and old != photo:
+        old.avatar_user_id = None
+        db.flush()  # Release the unique avatar slot before assigning the replacement.
+    if photo:
+        photo.avatar_user_id = user.id
+    db.flush()
+    db.info.pop("public_users", None)

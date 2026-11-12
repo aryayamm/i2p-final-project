@@ -1,204 +1,351 @@
 "use client";
 import Link from "next/link";
-import { use, useState } from "react";
-import { useRouter } from "next/navigation";
+import { use, useEffect, useState } from "react";
 import { money, send, useAction, useResource } from "@/lib/api";
-import type { Profile } from "@/lib/types";
+import type { Photo, Profile } from "@/lib/types";
 import { useSession } from "@/components/shell";
 import {
+  Avatar,
+  Identity,
   ErrorText,
   Field,
+  FieldErrors,
   ListingGrid,
   RatingStars,
   StatusTag,
   Verification,
 } from "@/components/ui";
 import { WantedPost } from "@/components/wanted";
+import { PhotoPicker } from "@/components/photo-picker";
+
+function EditProfile({
+  profile,
+  done,
+  close,
+}: {
+  profile: Profile;
+  done: () => Promise<void>;
+  close: () => void;
+}) {
+  const action = useAction();
+  const [uploading, setUploading] = useState(false);
+  const [photos, setPhotos] = useState<Pick<Photo, "id" | "thumbnail_url">[]>(
+    profile.avatar_image_id && profile.avatar_thumbnail_url
+      ? [
+          {
+            id: profile.avatar_image_id,
+            thumbnail_url: profile.avatar_thumbnail_url,
+          },
+        ]
+      : [],
+  );
+  return (
+    <section className="profile-edit stack" aria-label="Edit profile">
+      <FieldErrors.Provider value={action.fields}>
+        <div className="toolbar">
+          <h2>Edit profile</h2>
+          <button onClick={close} disabled={action.busy || uploading}>
+            Cancel
+          </button>
+        </div>
+        <form
+          className="stack"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const values = Object.fromEntries(
+              new FormData(event.currentTarget),
+            );
+            void action.run(async () => {
+              await send(
+                "/profile/me",
+                { ...values, avatar_image_id: photos[0]?.id || null },
+                "PUT",
+              );
+              await done();
+              close();
+            });
+          }}
+        >
+          {profile.verified ? (
+            <PhotoPicker
+              avatar
+              photos={photos}
+              onChange={setPhotos}
+              onBusy={setUploading}
+            />
+          ) : (
+            <p className="caption">
+              <Link href="/verify-email">Verify your university email</Link> to
+              upload a photo.
+            </p>
+          )}
+          <Field label="Display name">
+            <input
+              name="display_name"
+              required
+              maxLength={80}
+              defaultValue={profile.display_name}
+            />
+          </Field>
+          <Field label="Bio">
+            <textarea
+              name="bio"
+              maxLength={500}
+              defaultValue={profile.bio || ""}
+            />
+            <span className="caption">
+              Up to 500 characters. Your bio is public.
+            </span>
+          </Field>
+          <Field label="Campus">
+            <input readOnly value={profile.university} />
+            <span className="caption">
+              Derived from your university email; cannot be edited.
+            </span>
+          </Field>
+          <div className="form-grid">
+            <Field label="Contact method">
+              <input
+                name="contact_method"
+                required
+                maxLength={40}
+                defaultValue={profile.contact_method}
+              />
+            </Field>
+            <Field label="Contact handle / value">
+              <input
+                name="contact_value"
+                required
+                maxLength={254}
+                defaultValue={profile.contact_value}
+              />
+            </Field>
+          </div>
+          <p className="caption">
+            Shared with transaction participants and auction sellers after
+            bidding closes. Your login email stays private unless you enter it
+            here.
+          </p>
+          <ErrorText>{action.error}</ErrorText>
+          <button className="primary" disabled={action.busy || uploading}>
+            {action.busy ? "Saving…" : "Save profile"}
+          </button>
+        </form>
+      </FieldErrors.Provider>
+    </section>
+  );
+}
 
 export default function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const result = useResource<Profile>(`/profile/${id}`);
   const session = useSession();
-  const router = useRouter();
-  const action = useAction();
+  const [tab, setTab] = useState("Listings");
+  const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    setTab("Listings");
+    setEditing(false);
+    setSaved(false);
+  }, [id]);
   const profile = result.data;
   if (!profile)
     return (
       <div className="content">
         <ErrorText>{result.error}</ErrorText>
-        {result.loading && <p className="loading" role="status">Loading Profile…</p>}
+        {result.loading && (
+          <p className="loading" role="status">
+            Loading profile…
+          </p>
+        )}
       </div>
     );
   const own = session.user?.id === id;
+  const tabs = own
+    ? ["Listings", "Wanted", "Transactions", "Reviews"]
+    : ["Listings", "Wanted", "Reviews"];
   return (
-    <div className="split">
-      <div className="main-column">
+    <div className="profile-page stack">
+      <header className="profile-header">
+        <Avatar person={profile} large />
         <div className="stack small-gap">
           <h1>{profile.display_name}</h1>
-          <p>@{profile.username}</p>
-          <p className="caption">
-            {profile.university}
-            {profile.seed_data ? " · Seed data" : ""}
+          <p>
+            @{profile.username} ·{" "}
+            <span className="caption">
+              {profile.university}
+              {profile.seed_data ? " · Seed data" : ""}
+            </span>
           </p>
           <Verification verified={profile.verified} />
+          {profile.bio && <p className="description">{profile.bio}</p>}
+          <div className="row wrap">
+            <span>Seller</span>
+            <RatingStars rating={profile.ratings.seller} />
+            <span>
+              · {profile.completed_sold} sold · {profile.completed_bought}{" "}
+              bought
+            </span>
+          </div>
+          <div className="row wrap">
+            <span>Buyer</span>
+            <RatingStars rating={profile.ratings.buyer} />
+          </div>
+          <p className="caption">
+            Counts include only exchanges confirmed by both participants.
+          </p>
         </div>
-        <section>
-          <h2>{own ? "My listings" : "Active listings"}</h2>
-          <ListingGrid listings={profile.listings} />
-          {own && (
-            <p className="caption mt-4">
-              Open a listing to edit, close, delete, or select a buyer.
-              Historical listings are preserved.
-            </p>
-          )}
-        </section>
-        <section>
-          <h2>{own ? "My wanted posts" : "Open wanted posts"}</h2>
-          {profile.wanted_posts.length ? (
-            profile.wanted_posts.map((post) => (
-              <WantedPost key={post.id} post={post} reload={result.reload} />
-            ))
-          ) : (
-            <p className="caption">
-              No wanted posts. <Link href="/forum">View the buyer forum</Link>.
-            </p>
-          )}
-        </section>
         {own && (
+          <button
+            className="edit-profile-button"
+            onClick={() => setEditing(!editing)}
+            aria-expanded={editing}
+          >
+            Edit profile
+          </button>
+        )}
+      </header>
+      {saved && (
+        <p className="success" role="status">
+          Profile saved.
+        </p>
+      )}
+      {own && editing && (
+        <EditProfile
+          profile={profile}
+          close={() => setEditing(false)}
+          done={async () => {
+            await session.refresh();
+            result.reload();
+            setSaved(true);
+          }}
+        />
+      )}
+      <div
+        className="profile-tabs"
+        role="tablist"
+        aria-label="Profile sections"
+      >
+        {tabs.map((name, index) => (
+          <button
+            key={name}
+            role="tab"
+            id={`tab-${name}`}
+            aria-selected={tab === name}
+            aria-controls={`panel-${name}`}
+            tabIndex={tab === name ? 0 : -1}
+            onClick={() => setTab(name)}
+            onKeyDown={(event) => {
+              const next =
+                event.key === "ArrowRight"
+                  ? (index + 1) % tabs.length
+                  : event.key === "ArrowLeft"
+                    ? (index + tabs.length - 1) % tabs.length
+                    : event.key === "Home"
+                      ? 0
+                      : event.key === "End"
+                        ? tabs.length - 1
+                        : -1;
+              if (next >= 0) {
+                event.preventDefault();
+                setTab(tabs[next]);
+                document.getElementById(`tab-${tabs[next]}`)?.focus();
+              }
+            }}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      <div
+        role="tabpanel"
+        id={`panel-${tab}`}
+        aria-labelledby={`tab-${tab}`}
+        tabIndex={0}
+      >
+        {tab === "Listings" && (
+          <section>
+            <h2>{own ? "My listings" : "Active listings"}</h2>
+            <ListingGrid listings={profile.listings} hideSeller />
+            {own && (
+              <p className="caption mt-4">
+                Open a listing to edit, close, delete, or select a buyer.
+                Historical listings are preserved.
+              </p>
+            )}
+          </section>
+        )}
+        {tab === "Wanted" && (
+          <section>
+            <h2>{own ? "My wanted posts" : "Open wanted posts"}</h2>
+            {profile.wanted_posts.length ? (
+              profile.wanted_posts.map((post) => (
+                <WantedPost key={post.id} post={post} reload={result.reload} />
+              ))
+            ) : (
+              <p className="empty">
+                No wanted posts.{" "}
+                <Link href="/forum/new">Post a wanted item</Link>.
+              </p>
+            )}
+          </section>
+        )}
+        {tab === "Transactions" && own && (
           <section>
             <h2>My transactions</h2>
             {profile.transactions.length ? (
               <div className="stack">
                 {profile.transactions.map((tx) => (
-                  <div className="row wrap" key={tx.id}>
-                    <Link href={`/transactions/${tx.id}`}>{tx.title}</Link>
-                    <StatusTag status={tx.status} />
-                    <span>{money(tx.price)}</span>
-                  </div>
+                  <article
+                    className="transaction-row stack small-gap"
+                    key={tx.id}
+                  >
+                    <div className="row wrap">
+                      <Link href={`/transactions/${tx.id}`}>{tx.title}</Link>
+                      <StatusTag status={tx.status} />
+                      <span>{money(tx.price)}</span>
+                    </div>
+                    <Identity person={tx.other_party} />
+                  </article>
                 ))}
               </div>
             ) : (
-              <p className="caption">
-                No transactions yet. A seller starts a transaction after
-                agreeing with a buyer externally.
+              <p className="empty">
+                No transactions yet. <Link href="/">Find an item</Link> and
+                arrange details with the seller externally.
               </p>
             )}
           </section>
         )}
-        <section>
-          <h2>Reviews</h2>
-          {profile.reviews.length ? (
-            profile.reviews.map((review) => (
-              <article className="review" key={review.id}>
-                <div className="row wrap">
-                  <RatingStars rating={{ average: review.rating, count: 1 }} />
-                  <span className="caption">As {review.role}</span>
-                </div>
-                <p>{review.body || "No written review."}</p>
-                <p className="caption">
-                  <Link href={`/profile/${review.author.id}`}>
-                    @{review.author.username}
-                  </Link>{" "}
-                  ·{" "}
+        {tab === "Reviews" && (
+          <section>
+            <h2>Reviews</h2>
+            {profile.reviews.length ? (
+              profile.reviews.map((review) => (
+                <article className="review" key={review.id}>
+                  <Identity person={review.author} />
+                  <div className="row wrap">
+                    <RatingStars
+                      rating={{ average: review.rating, count: 1 }}
+                    />
+                    <span className="caption">As {review.role}</span>
+                  </div>
+                  <p>{review.body || "No written review."}</p>
                   <Link href={`/listings/${review.listing_id}`}>
                     View completed item
                   </Link>
-                </p>
-              </article>
-            ))
-          ) : (
-            <p className="caption">
-              No reviews yet. Reviews unlock after both participants confirm an
-              exchange.
-            </p>
-          )}
-        </section>
-      </div>
-      <aside className="side-column stack">
-        <section className="stack small-gap">
-          <h2>Transaction history</h2>
-          <p>{profile.completed_sold} completed items sold</p>
-          <p>{profile.completed_bought} completed items bought</p>
-          <p className="caption">
-            Counted only after both participants confirm completion.
-          </p>
-        </section>
-        <section className="stack small-gap">
-          <h2>Seller rating</h2>
-          <RatingStars rating={profile.ratings.seller} />
-          <h2>Buyer rating</h2>
-          <RatingStars rating={profile.ratings.buyer} />
-        </section>
-        {own && (
-          <section className="stack">
-            <h2>Edit Profile</h2>
-            <form
-              className="stack"
-              onSubmit={(event) => {
-                event.preventDefault();
-                const values = Object.fromEntries(
-                  new FormData(event.currentTarget),
-                );
-                void action.run(async () => {
-                  await send("/profile/me", values, "PUT");
-                  await session.refresh();
-                  result.reload();
-                  setSaved(true);
-                });
-              }}
-            >
-              <Field label="Display name">
-                <input
-                  name="display_name"
-                  defaultValue={profile.display_name}
-                  required
-                  maxLength={80}
-                />
-              </Field>
-              <Field label="Contact method">
-                <input
-                  name="contact_method"
-                  defaultValue={profile.contact_method}
-                  required
-                  maxLength={40}
-                  placeholder="Phone, Instagram, or another method"
-                />
-              </Field>
-              <Field label="Contact value">
-                <input
-                  name="contact_value"
-                  defaultValue={profile.contact_value}
-                  required
-                  maxLength={254}
-                />
-              </Field>
-              <p className="caption">
-                Shared with transaction participants, and with auction sellers
-                after bidding closes. Your login email is private unless you
-                enter it here.
+                </article>
+              ))
+            ) : (
+              <p className="empty">
+                No reviews yet. Reviews unlock after both participants confirm
+                an exchange.
               </p>
-              <button className="primary" disabled={action.busy}>
-                Save Profile
-              </button>
-              {saved && <p role="status">Profile saved.</p>}
-            </form>
-            <button
-              disabled={action.busy}
-              onClick={() =>
-                action.run(async () => {
-                  await send("/auth/logout");
-                  await session.refresh();
-                  router.push("/login");
-                })
-              }
-            >
-              Log out
-            </button>
+            )}
           </section>
         )}
-        <ErrorText>{action.error || result.error}</ErrorText>
-      </aside>
+      </div>
+      <ErrorText>{result.error}</ErrorText>
     </div>
   );
 }

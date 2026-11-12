@@ -42,7 +42,7 @@ def compress_image(raw):
 
 @router.get("/images")
 def unattached(user=Depends(verified_user), db=Depends(get_db)):
-    return [image_public(row) for row in db.scalars(select(Image).where(Image.owner_id == user.id, Image.listing_id.is_(None)))]
+    return [image_public(row) for row in db.scalars(select(Image).where(Image.owner_id == user.id, Image.listing_id.is_(None), Image.wanted_id.is_(None), Image.avatar_user_id.is_(None)))]
 
 
 @router.post("/images", status_code=201)
@@ -74,8 +74,8 @@ def delete_image(image_id: str, user=Depends(verified_user), db=Depends(get_db))
     image = require_record(db, Image, image_id, lock=True)
     if image.owner_id != user.id:
         raise HTTPException(403, "You can only delete your own photos.")
-    if image.listing_id:
-        raise HTTPException(409, "Remove the photo from its listing and save before deleting the stored image.")
+    if image.listing_id or image.wanted_id or image.avatar_user_id:
+        raise HTTPException(409, "Remove the photo from its listing, wanted post, or profile and save before deleting the stored image.")
     try:
         result = cloudinary.uploader.destroy(image.public_id, resource_type="image", invalidate=True)
         if result.get("result") not in ("ok", "not found"):

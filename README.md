@@ -59,10 +59,16 @@ For this workspace's installed Homebrew tools, add `/opt/homebrew/opt/node@22/bi
 - `backend/migrations/`: Alembic schema history.
 - `backend/scripts/seed.py`: labeled Python demo seeder.
 - `backend/tests/`: PostgreSQL-backed pytest suite; providers are mocked where indicated.
-- `frontend/src/app/`: the ten requested App Router pages. Framework-generated not-found handling is not an additional product page.
+- `frontend/src/app/`: the original ten App Router pages plus the approved `/forum/new` wanted-creation page. Framework-generated not-found handling is not an additional product page.
 - `frontend/src/components/`: listing cards, rating display, verification badge, countdown, status tags, contact gating, forms.
 
 ## Assumptions
+
+- UI revision: `/forum/new` is the only additional route. New wanted posts redirect to `/forum?post=<id>` with the matching feed entry expanded.
+- Campus remains derived from the account email. Bio is the only new editable text field (500 characters; Unicode text is allowed, invisible control characters are rejected). Contact handle reuses the existing private contact value.
+- Avatars and wanted reference pictures reuse the verified-user Cloudinary upload pipeline. Each image can belong to one listing, wanted post, or avatar at a time. Removing/replacing it detaches it; unused uploads can be permanently deleted through the sell form's existing library.
+- The Transactions profile tab is owner-only. Other visitors see Listings, Wanted, and Reviews; transaction/contact permissions are unchanged.
+- The supplied logo remains intact. Derived App Router icons use a padded square canvas, and the navbar displays the derived image beside the wordmark.
 
 - Categories: Books, Electronics, Furniture, Clothing, Sports, Other. Conditions: New, Like new, Good, Fair. The API supplies these options.
 - Public usernames are immutable, lowercase, and 3–30 letters/numbers/underscores. Email addresses are normalized to lowercase; complete domains are matched against `ALLOWED_DOMAINS`.
@@ -164,25 +170,35 @@ The UI polls auction data every 15 seconds only while the detail page is visible
 - No real listing photos are seeded. No-photo placeholders explicitly state that no photo was supplied.
 - Cloudinary operations and PostgreSQL commits cannot form one distributed transaction. A database outage immediately after an upload could leave an orphaned Cloudinary asset; use Cloudinary's dashboard to reconcile in that exceptional case. Detached uploads remain stored until explicitly deleted.
 - Fixed-window rate limits are basic abuse controls, not fraud prevention. Proxy IP limits may be shared, and transaction participants receive no automated notifications; they revisit Profile/Transaction detail or contact each other externally.
-- Profile/history lists are not paginated in this light-use MVP. Marketplace and wanted feed pagination/search are server-side. Some public serialization uses per-item queries; this is appropriate for the small demo but not optimized for large traffic.
+- Profile/history lists are not paginated in this light-use MVP. Marketplace and wanted feed pagination/search are server-side. Public users/avatars/ratings are batched for listing feeds, bids, forum feeds, profile reviews and transaction lists; wanted images are batched in feeds/profiles. Some existing listing/history queries remain per-item and are not optimized for large traffic.
 - The example local database uses trust authentication on loopback only. Production must use Neon credentials/TLS and a new random JWT secret.
 - Auction expiry is a derived API state rather than a scheduled database mutation; it is evaluated on every read/action, including after cold starts.
 - No claims of verified enrollment, guaranteed payment, or one account per human. False bids can disrupt bidding.
+
+- The UI revision was tested locally without Cloudinary credentials. Avatar preview/error feedback was checked in the browser; successful avatar/reference-picture uploads and ownership were tested with a mocked Cloudinary provider, not the live service.
 
 ## Python code proportion
 
 Run `python3 scripts/language_breakdown.py` from the repository root. The calculation includes handwritten `backend/app`, the Python seeder, TypeScript/TSX under `frontend/src`, and application CSS. It excludes dependencies, generated code, package lockfiles, tool-generated migrations, build output, configuration, and the measurement script itself. Tests are reported separately.
 
-The formatting-independent comparison is **46.2% Python by non-whitespace source bytes including CSS**, or **50.0% among Python and TypeScript/TSX**. These counts remove whitespace from all languages equally; they include comments and strings. Raw figures are included for transparency: **40.5% by file bytes** and **26.0% by nonblank lines** after standard frontend formatting. JSX markup and CSS have many short formatted lines, so raw line share differs substantially from source-content share. This meets the approximate balance by source content, not a strict 50% physical-LOC rubric.
+The current UI revision measures **41.6% Python by non-whitespace source bytes including CSS**, or **46.8% among Python and TypeScript/TSX**. The expanded UI reduced the earlier proportion. This is not a strict 50% line-count result; no filler or duplicated business rules were added to change the ratio. Re-run the script for exact counts after edits. Tests and migrations are excluded from the application ratio.
 
 | Handwritten source | Nonblank lines | Raw bytes | Non-whitespace bytes |
 | --- | ---: | ---: | ---: |
-| Python application + seeder | 1,065 | 60,344 | 49,470 |
-| TypeScript/TSX application | 2,432 | 78,710 | 49,560 |
-| CSS application | 606 | 10,023 | 7,962 |
-| Python tests (excluded from app ratio) | 346 | 20,435 | Reported by script | No padding or duplicate frontend business-rule implementation is used. Authentication, permissions, database state, search/filter/sort/count/pagination, auctions, concurrency, transactions, reviews, image validation, email, and AI all run in Python.
+| Python application + seeder | 1,154 | 65,766 | 53,887 |
+| TypeScript/TSX application | 3,027 | 96,312 | 61,189 |
+| CSS application | 1,044 | 18,018 | 14,451 |
+| Python tests (separate) | 485 | 29,271 | 25,126 |
+
+Authentication, permissions, search, auctions, transactions, reviews, image ownership, profile validation, email, and AI remain Python responsibilities.
 
 ## Tests actually run
+
+UI revision, 12 November 2026: **40 pytest cases passed** against `postgresql+psycopg2://127.0.0.1:55432/agorap2p_ui_test`. New cases cover profile lengths/control characters, read-only campus, public/private serialization, avatar replacement/removal, cross-owner image rejection, cross-purpose image rejection, wanted attachment/detachment, mocked upload reuse, bid/transaction/review avatars, and unverified upload restrictions. Existing auction, concurrency, authentication and transaction tests still pass. Python 3.9's existing LibreSSL warning remains.
+
+Both new Alembic migrations (`a104_profile_avatar`, `a105_wanted_images`) were applied on a fresh disposable local database, downgraded to the original migration there, then upgraded again. `alembic upgrade head` also succeeded against the current local `agorap2p` database on port 55432. No Neon database was used. The original migration was not edited.
+
+See [UI verification and manual checks](docs/ui-verification.md) for the current browser checks, contrast ratios, and remaining manual checks. The following records describe the original MVP verification, before this UI revision:
 
 Backend command (dedicated disposable PostgreSQL database only):
 

@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 import { api, money, send, taipei, useAction, useResource } from "@/lib/api";
 import type { Bid, Listing, Person } from "@/lib/types";
 import {
+  BidConfirmation,
   SellerLine,
   ContactButton,
   Countdown,
+  Identity,
   ErrorText,
   EstimateView,
   Field,
@@ -32,6 +34,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
   const [username, setUsername] = useState("");
   const [price, setPrice] = useState("");
   const [bid, setBid] = useState("");
+  const [confirmBid, setConfirmBid] = useState(false);
   const listing = result.data;
   useEffect(() => {
     if (
@@ -57,7 +60,11 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
     return (
       <div className="content">
         <ErrorText>{result.error}</ErrorText>
-        {result.loading && <p className="loading" role="status">Loading listing…</p>}
+        {result.loading && (
+          <p className="loading" role="status">
+            Loading listing…
+          </p>
+        )}
       </div>
     );
   const own = user?.id === listing.seller.id;
@@ -145,9 +152,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
                       {bids.data.ranking.map((entry) => (
                         <tr key={entry.bidder.id}>
                           <td>
-                            <Link href={`/profile/${entry.bidder.id}`}>
-                              @{entry.bidder.username}
-                            </Link>
+                            <Identity person={entry.bidder} />
                           </td>
                           <td>{money(entry.amount)}</td>
                           {own && listing.status === "awaiting_selection" && (
@@ -168,16 +173,31 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
               <h2>Bid history</h2>
               {bids.data?.history.map((entry) => (
                 <p className="caption" key={entry.id}>
-                  <Link href={`/profile/${entry.bidder.id}`}>
-                    @{entry.bidder.username}
-                  </Link>{" "}
-                  · {money(entry.amount)} · {taipei(entry.created_at)} (Taipei)
+                  <Identity person={entry.bidder} /> · {money(entry.amount)} ·{" "}
+                  {taipei(entry.created_at)} (Taipei)
                 </p>
               ))}
             </div>
           </section>
         )}
       </div>
+      {confirmBid && (
+        <BidConfirmation
+          amount={Number(bid)}
+          busy={action.busy}
+          close={() => setConfirmBid(false)}
+          confirm={() => {
+            setConfirmBid(false);
+            void action.run(async () => {
+              await send(`/listings/${id}/bids`, { amount: Number(bid) });
+              setBid("");
+              setFeedback("Your bid was placed.");
+              result.reload();
+              bids.reload();
+            });
+          }}
+        />
+      )}
       <aside className="side-column stack">
         <section className="stack small-gap">
           <h2>
@@ -222,16 +242,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
                     className="stack small-gap"
                     onSubmit={(event) => {
                       event.preventDefault();
-                      if (!window.confirm(`Place a bid of ${money(Number(bid))}? The seller selects a buyer after bidding closes. The highest bid does not guarantee purchase.`)) return;
-                      void action.run(async () => {
-                        await send(`/listings/${id}/bids`, {
-                          amount: Number(bid),
-                        });
-                        setBid("");
-                        setFeedback("Your bid was placed.");
-                        result.reload();
-                        bids.reload();
-                      });
+                      setConfirmBid(true);
                     }}
                   >
                     <Field label="Your bid (NT$)">
@@ -262,9 +273,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
         </section>
         <section className="stack small-gap">
           <h2>Seller</h2>
-          <Link href={`/profile/${listing.seller.id}`}>
-            {listing.seller.display_name} · @{listing.seller.username}
-          </Link>
+          <Identity person={listing.seller} />
           <p className="caption">{listing.seller.university}</p>
           <Verification verified={listing.seller.verified} />
           <RatingStars rating={listing.seller.ratings.seller} />
@@ -316,11 +325,10 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
             </form>
             {buyer && (
               <div className="stack small-gap">
-                <Link href={`/profile/${buyer.id}`}>
-                  {buyer.display_name} · @{buyer.username}
-                </Link>
+                <Identity person={buyer} />
                 <p className="caption">{buyer.university}</p>
                 <Verification verified={buyer.verified} />
+                <RatingStars rating={buyer.ratings.buyer} />
                 <form
                   className="stack small-gap"
                   onSubmit={(event) => {
@@ -352,7 +360,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
                     </Field>
                   )}
                   <button className="primary" disabled={action.busy}>
-                    Select buyer
+                    Select this buyer
                   </button>
                 </form>
               </div>
@@ -409,7 +417,11 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
               )}
             </section>
           )}
-        {feedback && <p className="success" role="status">{feedback}</p>}
+        {feedback && (
+          <p className="success" role="status">
+            {feedback}
+          </p>
+        )}
         <ErrorText>{action.error || result.error}</ErrorText>
       </aside>
     </div>

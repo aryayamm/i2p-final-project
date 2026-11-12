@@ -20,6 +20,7 @@ class User(Base):
     username = Column(String(30), unique=True, nullable=False)
     display_name = Column(String(80), nullable=False)
     university = Column(String(4), nullable=False)
+    bio = Column(String(500), nullable=False, default="", server_default="")
     password_hash = Column(Text, nullable=False)
     verified = Column(Boolean, nullable=False, default=False)
     session_version = Column(Integer, nullable=False, default=0)
@@ -89,6 +90,8 @@ class Image(Base):
     id = Column(String(36), primary_key=True, default=uid)
     owner_id = Column(ForeignKey("users.id"), nullable=False, index=True)
     listing_id = Column(ForeignKey("listings.id"), nullable=True, index=True)
+    avatar_user_id = Column(ForeignKey("users.id"), nullable=True, unique=True)
+    wanted_id = Column(ForeignKey("wanted_posts.id"), nullable=True, index=True)
     url = Column(Text, nullable=False)
     thumbnail_url = Column(Text, nullable=False)
     public_id = Column(String(255), nullable=False, unique=True)
@@ -98,6 +101,8 @@ class Image(Base):
     bytes = Column(Integer, nullable=False)
     position = Column(Integer, nullable=False, default=0)
     created_at = Column(DateTime(timezone=True), nullable=False, default=now)
+
+    __table_args__ = (CheckConstraint("num_nonnulls(listing_id, avatar_user_id, wanted_id) <= 1", name="image_one_purpose"),)
 
 
 class Bid(Base):
