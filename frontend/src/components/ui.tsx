@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { Children, cloneElement, createContext, isValidElement, useContext, useEffect, useId, useState } from "react";
 import { Check, Clock, Star } from "lucide-react";
 import { api, money, useAction } from "@/lib/api";
 import type { Contact, Listing, Rating, Estimate } from "@/lib/types";
@@ -13,6 +13,7 @@ export function ErrorText({ children }: { children: React.ReactNode }) {
     </p>
   ) : null;
 }
+export const FieldErrors = createContext<Record<string, string>>({});
 export function Field({
   label,
   children,
@@ -20,10 +21,24 @@ export function Field({
   label: string;
   children: React.ReactNode;
 }) {
+  const errors = useContext(FieldErrors);
+  const id = useId();
+  const [nativeError, setNativeError] = useState("");
+  const controls = Children.toArray(children);
+  const control = controls.find((child) => isValidElement<{ name?: string }>(child) && child.props.name);
+  const name = isValidElement<{ name?: string }>(control) ? control.props.name : undefined;
+  const error = (name ? errors[name] : "") || nativeError;
   return (
-    <label className="field">
-      <span>{label}</span>
-      {children}
+    <label className="field" onInvalid={(event) => {
+      event.preventDefault();
+      setNativeError((event.target as HTMLInputElement).validationMessage);
+      const target = event.target as HTMLInputElement;
+      if (target.form?.querySelector(":invalid") === target) target.focus();
+    }} onInput={() => setNativeError("")}>
+      <span id={`${id}-label`}>{label}</span>
+      {controls.map((child) => isValidElement(child) && typeof child.type === "string" && ["input", "select", "textarea"].includes(child.type)
+        ? cloneElement(child as React.ReactElement<Record<string, unknown>>, { "aria-labelledby": `${id}-label`, "aria-invalid": error ? true : undefined, "aria-describedby": error ? id : undefined }) : child)}
+      {error && <span id={id} className="field-error" role="alert">{error}</span>}
     </label>
   );
 }
@@ -65,7 +80,7 @@ const statuses: Record<string, string> = {
   declined: "Declined",
 };
 export function StatusTag({ status }: { status: string }) {
-  return <span className="tag">{statuses[status] || status}</span>;
+  return <span className={`tag status-${status}`}>{statuses[status] || status}</span>;
 }
 export function Countdown({ deadline }: { deadline: string }) {
   const [remaining, setRemaining] = useState<number | null>(null);
@@ -79,7 +94,7 @@ export function Countdown({ deadline }: { deadline: string }) {
   if (remaining === null) return <span>Auction</span>;
   const minutes = Math.ceil(remaining / 60000);
   return (
-    <span className="inline">
+    <span className="inline countdown">
       <Clock size={16} strokeWidth={1.5} />
       Auction ·{" "}
       {remaining === 0
@@ -87,6 +102,11 @@ export function Countdown({ deadline }: { deadline: string }) {
         : `ends in ${Math.floor(minutes / 60)}h ${minutes % 60}m`}
     </span>
   );
+}
+export function SellerLine({ seller }: { seller: Listing["seller"] }) {
+  return <Link className="seller-line" href={`/profile/${seller.id}`}>
+    @{seller.username} · {seller.ratings.seller.count ? <RatingStars rating={seller.ratings.seller} /> : <span>New seller</span>}
+  </Link>;
 }
 export function ListingCard({ listing }: { listing: Listing }) {
   return (
@@ -127,10 +147,10 @@ export function ListingCard({ listing }: { listing: Listing }) {
               : "asking price"}
           </span>
         </p>
+        <SellerLine seller={listing.seller} />
         <p className="caption">
           {listing.condition} · {listing.seller.university}
         </p>
-        <RatingStars rating={listing.seller.ratings.seller} />
         {listing.seed_data && <p className="caption">Seed data</p>}
       </div>
     </article>
@@ -199,7 +219,7 @@ export function EstimateView({ estimate }: { estimate: Estimate }) {
 }
 export function Gate({ children }: { children: React.ReactNode }) {
   const { user, loading } = useSession();
-  if (loading) return <p className="empty">Checking your session…</p>;
+  if (loading) return <p className="loading" role="status">Checking your session…</p>;
   if (!user)
     return (
       <p className="empty">

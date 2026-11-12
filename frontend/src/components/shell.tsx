@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import { Search } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, send, useAction } from "@/lib/api";
 import type { SessionUser } from "@/lib/types";
 
 const Session = createContext<{
@@ -24,6 +24,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [dev, setDev] = useState(false);
   const [error, setError] = useState("");
+  const logout = useAction();
+  const [menu, setMenu] = useState(false);
   const path = usePathname();
   const router = useRouter();
   async function refresh() {
@@ -50,7 +52,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </a>
       <header className="header">
         <Link className="wordmark" href="/">
-          AgoraP2P
+          <img src="/logo-navbar.png" alt="" /><span>AgoraP2P</span>
         </Link>
         <form
           className="header-search"
@@ -90,12 +92,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
           >
             Sell item
           </Link>
-          <Link
-            aria-current={path.startsWith("/profile") ? "page" : undefined}
-            href={user ? `/profile/${user.id}` : "/login"}
-          >
-            Profile
-          </Link>
+          {user ? <div className="profile-menu" onMouseEnter={() => setMenu(true)} onMouseLeave={() => setMenu(false)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setMenu(false); }} onKeyDown={(event) => { if (event.key === "Escape") setMenu(false); }}>
+            <button aria-expanded={menu} aria-controls="profile-menu" onClick={() => setMenu(!menu)}>Profile</button>
+            {menu && <div id="profile-menu" className="profile-dropdown">
+              <Link href={`/profile/${user.id}`} onClick={() => setMenu(false)}>View profile</Link>
+              <button disabled={logout.busy} onClick={() => void logout.run(async () => { await send("/auth/logout"); await refresh(); setMenu(false); router.push("/login"); })}>{logout.busy ? "Logging out…" : "Logout"}</button>
+              {logout.error && <p className="error" role="alert">{logout.error}</p>}
+            </div>}
+          </div> : <Link href="/login">Profile</Link>}
         </nav>
       </header>
       {dev && (

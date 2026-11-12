@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { send, useAction, useResource } from "@/lib/api";
 import type { Config } from "@/lib/types";
-import { ErrorText, Field } from "./ui";
+import { ErrorText, FieldErrors, Field } from "./ui";
 import { useSession } from "./shell";
 type Mode = "login" | "register" | "verify-email" | "reset-password";
 type Result = { message: string; dev_link?: string | null };
@@ -59,6 +59,7 @@ function Form({ mode }: { mode: Mode }) {
     });
   }
   return (
+    <FieldErrors.Provider value={action.fields}>
     <div className="auth-page stack">
       <h1>{title}</h1>
       {mode === "register" && (
@@ -73,7 +74,6 @@ function Form({ mode }: { mode: Mode }) {
       {mode === "verify-email" && (
         <p>Use your email link to verify, or request a new link below.</p>
       )}
-      <ErrorText>{action.error}</ErrorText>
       {result && (
         <div className="stack small-gap" role="status">
           <p>{result.message}</p>
@@ -154,6 +154,7 @@ function Form({ mode }: { mode: Mode }) {
             )}
           </Field>
         )}
+        <ErrorText>{action.error}</ErrorText>
         <button className="primary" disabled={action.busy}>
           {action.busy
             ? "Working…"
@@ -166,7 +167,7 @@ function Form({ mode }: { mode: Mode }) {
                 : title}
         </button>
       </form>
-      <div className="row wrap">
+      <div className="auth-links">
         {mode !== "login" && <Link href="/login">Log in</Link>}
         {mode === "login" && (
           <>
@@ -179,12 +180,12 @@ function Form({ mode }: { mode: Mode }) {
           <Link href="/reset-password">Request a new reset link</Link>
         )}
       </div>
-    </div>
+    </div></FieldErrors.Provider>
   );
 }
 export function AuthForm({ mode }: { mode: Mode }) {
   return (
-    <Suspense fallback={<p className="empty">Loading form…</p>}>
+    <Suspense fallback={<p className="loading" role="status">Loading form…</p>}>
       <Form mode={mode} />
     </Suspense>
   );

@@ -4,37 +4,38 @@ import { useEffect, useRef, useState } from "react";
 import { money, send, useAction, useResource } from "@/lib/api";
 import type { Config, Wanted } from "@/lib/types";
 import { useSession } from "./shell";
-import { ContactButton, ErrorText, Field, StatusTag } from "./ui";
+import { ContactButton, ErrorText, FieldErrors, Field, StatusTag } from "./ui";
 
 export function WantedEditor({
   post,
   done,
   close,
+  inline = false,
 }: {
   post?: Wanted;
-  done: () => void;
-  close: () => void;
+  done: (post: Wanted) => void;
+  inline?: boolean;
+  close?: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const config = useResource<Config>("/config");
   const action = useAction();
   const { user } = useSession();
   useEffect(() => {
-    dialog.current?.showModal();
+    if (!inline) dialog.current?.showModal();
   }, []);
-  return (
-    <dialog ref={dialog} className="dialog" onCancel={close}>
-      <div className="toolbar">
+  const content = (<FieldErrors.Provider value={action.fields}>
+      {!inline && <div className="toolbar">
         <h2>{post ? "Edit wanted post" : "Post wanted item"}</h2>
-        <button onClick={close}>Close</button>
-      </div>
+        {!inline && <button onClick={close}>Close</button>}
+      </div>}
       <form
         className="stack"
         onSubmit={(event) => {
           event.preventDefault();
           const values = Object.fromEntries(new FormData(event.currentTarget));
           void action.run(async () => {
-            await send(
+            const saved = await send<Wanted>(
               post ? `/forum/${post.id}` : "/forum",
               {
                 ...values,
@@ -42,8 +43,8 @@ export function WantedEditor({
               },
               post ? "PUT" : "POST",
             );
-            done();
-            close();
+            done(saved);
+            close?.();
           });
         }}
       >
@@ -101,31 +102,35 @@ export function WantedEditor({
             defaultValue={post?.contact_value || user?.contact_value}
           />
         </Field>
-        <Field label="Status">
+        {post && <Field label="Status">
           <select name="status" defaultValue={post?.status || "open"}>
             <option value="open">Open</option>
             <option value="closed">Closed</option>
           </select>
-        </Field>
+        </Field>}
         <ErrorText>{action.error || config.error}</ErrorText>
         <button className="primary" disabled={action.busy || !config.data}>
-          {post ? "Save wanted post" : "Post wanted item"}
+          {action.busy ? "Saving…" : post ? "Save wanted post" : "Post"}
         </button>
       </form>
-    </dialog>
-  );
+    </FieldErrors.Provider>);
+  return inline ? content : <dialog ref={dialog} className="dialog" onCancel={close}>{content}</dialog>;
+
 }
 export function WantedPost({
   post,
   reload,
+  expanded = false,
 }: {
   post: Wanted;
   reload?: () => void;
+  expanded?: boolean;
 }) {
   const { user } = useSession();
+  const [saved, setSaved] = useState(false);
   const [edit, setEdit] = useState(false);
   return (
-    <article className="wanted-post">
+    <article className="wanted-post" id={`post-${post.id}`}>
       <div className="row wrap">
         <StatusTag status={post.status} />
         <span className="caption">
@@ -142,7 +147,7 @@ export function WantedPost({
       <Link href={`/profile/${post.owner.id}`}>
         {post.owner.display_name} · @{post.owner.username}
       </Link>
-      <details>
+      <details open={expanded || undefined}>
         <summary>View post details</summary>
         <div className="stack">
           <p className="description">{post.description}</p>
@@ -152,11 +157,12 @@ export function WantedPost({
       {user?.id === post.owner.id && (
         <button onClick={() => setEdit(true)}>Edit wanted post</button>
       )}
+      {saved && <p className="success" role="status">Wanted post saved.</p>}
       {edit && (
         <WantedEditor
           post={post}
           close={() => setEdit(false)}
-          done={() => reload?.()}
+          done={() => { setSaved(true); reload?.(); }}
         />
       )}
     </article>

@@ -148,7 +148,7 @@ function Marketplace() {
         )}
         <ErrorText>{result.error || config.error}</ErrorText>
         {result.loading ? (
-          <p className="empty">Loading listings…</p>
+          <p className="loading" role="status">Loading listings…</p>
         ) : (
           result.data && (
             <>
@@ -168,7 +168,7 @@ function Marketplace() {
 }
 export default function Page() {
   return (
-    <Suspense fallback={<p className="empty">Loading listings…</p>}>
+    <Suspense fallback={<p className="loading" role="status">Loading listings…</p>}>
       <Marketplace />
     </Suspense>
   );

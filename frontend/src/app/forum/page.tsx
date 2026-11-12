@@ -1,16 +1,17 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useResource } from "@/lib/api";
 import type { PageResult, Wanted } from "@/lib/types";
 import { useSession } from "@/components/shell";
 import { ErrorText, Pagination } from "@/components/ui";
-import { WantedEditor, WantedPost } from "@/components/wanted";
+import { WantedPost } from "@/components/wanted";
 
-export default function Page() {
+function Forum() {
+  const expanded = useSearchParams().get("post");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
-  const [create, setCreate] = useState(false);
   const result = useResource<PageResult<Wanted>>(
     `/forum?q=${encodeURIComponent(query)}&page=${page}`,
   );
@@ -25,15 +26,14 @@ export default function Page() {
           </p>
         </div>
         {user?.verified ? (
-          <button className="primary" onClick={() => setCreate(true)}>
-            Post wanted item
-          </button>
+          <Link className="button primary" href="/forum/new">Post wanted item</Link>
         ) : (
           <Link className="button" href={user ? "/verify-email" : "/login"}>
             Verify email to post
           </Link>
         )}
       </div>
+      {result.data?.items.some((post) => post.id === expanded) && <p className="success" role="status">Wanted post published. Its details are expanded below.</p>}
       <form
         className="row"
         onSubmit={(event) => {
@@ -52,10 +52,10 @@ export default function Page() {
       </form>
       <ErrorText>{result.error}</ErrorText>
       {result.loading ? (
-        <p className="empty">Loading wanted posts…</p>
+        <p className="loading" role="status">Loading wanted posts…</p>
       ) : result.data?.items.length ? (
         result.data.items.map((post) => (
-          <WantedPost key={post.id} post={post} reload={result.reload} />
+          <WantedPost key={post.id} post={post} expanded={post.id === expanded} reload={result.reload} />
         ))
       ) : (
         <p className="empty">
@@ -71,9 +71,8 @@ export default function Page() {
           change={setPage}
         />
       )}
-      {create && (
-        <WantedEditor close={() => setCreate(false)} done={result.reload} />
-      )}
     </div>
   );
 }
+
+export default function Page() { return <Suspense fallback={<p className="loading" role="status">Loading wanted posts…</p>}><Forum /></Suspense>; }

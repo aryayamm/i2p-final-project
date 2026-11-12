@@ -1,6 +1,9 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 
+export class ApiError extends Error {
+  constructor(message: string, public fields: Record<string, string> = {}) { super(message); }
+}
 export async function api<T>(
   path: string,
   options: RequestInit = {},
@@ -24,18 +27,17 @@ export async function api<T>(
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     const detail = data?.detail;
-    throw new Error(
-      Array.isArray(detail)
-        ? detail
-            .map(
-              (item: { loc: string[]; msg: string }) =>
-                `${item.loc.slice(1).join(" ")}: ${item.msg}`,
-            )
-            .join(". ")
-        : typeof detail === "string"
-          ? detail
-          : "The API is unavailable. It may be waking from a cold start; try again shortly.",
-    );
+    const fields: Record<string, string> = {};
+    if (Array.isArray(detail)) {
+      for (const item of detail) {
+        if (item.loc?.[1]) fields[String(item.loc[1])] = item.msg;
+      }
+    }
+    throw new ApiError(
+      Array.isArray(detail) ? "Check the highlighted fields."
+        : typeof detail === "string" ? detail
+        : "The API is unavailable. It may be waking from a cold start; try again shortly.", fields);
+
   }
   return data as T;
 }
@@ -78,14 +80,20 @@ export function useResource<T>(path: string | null) {
   return { data, error, loading, reload };
 }
 export function useAction() {
+  const [fields, setFields] = useState<Record<string, string>>({});
+  const [success, setSuccess] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   async function run(action: () => Promise<void>) {
     setError("");
+    setFields({});
+    setSuccess("");
     setBusy(true);
     try {
       await action();
+      setSuccess("Changes saved.");
     } catch (error) {
+      if (error instanceof ApiError) setFields(error.fields);
       setError(
         error instanceof Error
           ? error.message
@@ -95,7 +103,7 @@ export function useAction() {
       setBusy(false);
     }
   }
-  return { error, busy, run, setError };
+  return { error, fields, success, busy, run, setError };
 }
 export const money = (value: number) => `NT$${value.toLocaleString("en-US")}`;
 export const taipei = (value: string) =>

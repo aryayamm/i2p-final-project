@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Upload } from "lucide-react";
 import { api, send, useAction, useResource } from "@/lib/api";
 import type { Config, Estimate, Listing, Photo } from "@/lib/types";
-import { ErrorText, EstimateView, Field, Gate } from "@/components/ui";
+import { ErrorText, EstimateView, FieldErrors, Field, Gate } from "@/components/ui";
 import { useSession } from "@/components/shell";
 
 function Editor({ listing }: { listing?: Listing }) {
@@ -33,7 +33,7 @@ function Editor({ listing }: { listing?: Listing }) {
     return (
       <div className="content">
         <ErrorText>{config.error}</ErrorText>
-        <p>Loading listing form…</p>
+        <p className="loading" role="status">Loading listing form…</p>
       </div>
     );
   const deadline = listing?.ends_at
@@ -42,13 +42,14 @@ function Editor({ listing }: { listing?: Listing }) {
         .slice(0, 16)
     : "";
   return (
+    <FieldErrors.Provider value={action.fields}>
     <div className="form-page stack">
       <h1>{listing ? "Edit listing" : "Sell item"}</h1>
       <p className="caption">
         Use item details only in the title and description. Contact information
         and pickup notes have separate fields.
       </p>
-      <ErrorText>{action.error || config.error}</ErrorText>
+      <ErrorText>{config.error}</ErrorText>
       <form
         ref={form}
         className="stack"
@@ -338,15 +339,16 @@ function Editor({ listing }: { listing?: Listing }) {
           <ErrorText>{ai.error}</ErrorText>
           {estimate && <EstimateView estimate={estimate} />}
         </section>
+        <ErrorText>{action.error}</ErrorText>
         <button className="primary" disabled={action.busy || !config.data}>
           {action.busy
             ? "Saving…"
             : listing
               ? "Save listing"
-              : "Publish listing"}
+              : "Post"}
         </button>
       </form>
-    </div>
+    </div></FieldErrors.Provider>
   );
 }
 function Sell() {
@@ -356,7 +358,7 @@ function Sell() {
     return (
       <div className="content">
         <ErrorText>{listing.error}</ErrorText>
-        {listing.loading && <p>Loading listing…</p>}
+        {listing.loading && <p className="loading" role="status">Loading listing…</p>}
       </div>
     );
   return (
@@ -367,7 +369,7 @@ function Sell() {
 }
 export default function Page() {
   return (
-    <Suspense fallback={<p className="empty">Loading form…</p>}>
+    <Suspense fallback={<p className="loading" role="status">Loading form…</p>}>
       <Sell />
     </Suspense>
   );

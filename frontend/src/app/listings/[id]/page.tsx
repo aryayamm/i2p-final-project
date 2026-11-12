@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { api, money, send, taipei, useAction, useResource } from "@/lib/api";
 import type { Bid, Listing, Person } from "@/lib/types";
 import {
+  SellerLine,
   ContactButton,
   Countdown,
   ErrorText,
@@ -25,6 +26,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
   const { user } = useSession();
   const router = useRouter();
   const action = useAction();
+  const [feedback, setFeedback] = useState("");
   const [photo, setPhoto] = useState(0);
   const [buyer, setBuyer] = useState<Person | null>(null);
   const [username, setUsername] = useState("");
@@ -55,7 +57,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
     return (
       <div className="content">
         <ErrorText>{result.error}</ErrorText>
-        {result.loading && <p>Loading listing…</p>}
+        {result.loading && <p className="loading" role="status">Loading listing…</p>}
       </div>
     );
   const own = user?.id === listing.seller.id;
@@ -73,6 +75,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
             {listing.seed_data && <span className="caption">Seed data</span>}
           </div>
           <h1>{listing.title}</h1>
+          <SellerLine seller={listing.seller} />
           <p className="caption">
             {listing.category} · {listing.condition}
           </p>
@@ -219,11 +222,13 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
                     className="stack small-gap"
                     onSubmit={(event) => {
                       event.preventDefault();
+                      if (!window.confirm(`Place a bid of ${money(Number(bid))}? The seller selects a buyer after bidding closes. The highest bid does not guarantee purchase.`)) return;
                       void action.run(async () => {
                         await send(`/listings/${id}/bids`, {
                           amount: Number(bid),
                         });
                         setBid("");
+                        setFeedback("Your bid was placed.");
                         result.reload();
                         bids.reload();
                       });
@@ -239,7 +244,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
                         onChange={(e) => setBid(e.target.value)}
                       />
                     </Field>
-                    <button className="primary" disabled={action.busy}>
+                    <button className="accent" disabled={action.busy}>
                       Place bid
                     </button>
                     <p className="caption">
@@ -376,6 +381,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
                     onClick={() =>
                       action.run(async () => {
                         await send(`/listings/${id}/close`);
+                        setFeedback("Listing closed.");
                         result.reload();
                       })
                     }
@@ -403,6 +409,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
               )}
             </section>
           )}
+        {feedback && <p className="success" role="status">{feedback}</p>}
         <ErrorText>{action.error || result.error}</ErrorText>
       </aside>
     </div>

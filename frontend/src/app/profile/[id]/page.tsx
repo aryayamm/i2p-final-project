@@ -27,7 +27,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
     return (
       <div className="content">
         <ErrorText>{result.error}</ErrorText>
-        {result.loading && <p>Loading Profile…</p>}
+        {result.loading && <p className="loading" role="status">Loading Profile…</p>}
       </div>
     );
   const own = session.user?.id === id;

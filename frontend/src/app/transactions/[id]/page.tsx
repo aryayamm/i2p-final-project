@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { use } from "react";
+import { use, useState } from "react";
 import { money, send, useAction, useResource } from "@/lib/api";
 import type { Transaction } from "@/lib/types";
 import { useSession } from "@/components/shell";
@@ -16,12 +16,13 @@ function TransactionContent({ id }: { id: string }) {
   const result = useResource<Transaction>(`/transactions/${id}`);
   const { user } = useSession();
   const action = useAction();
+  const [feedback, setFeedback] = useState("");
   const tx = result.data;
   if (!tx)
     return (
       <div className="content">
         <ErrorText>{result.error}</ErrorText>
-        {result.loading && <p>Loading transaction…</p>}
+        {result.loading && <p className="loading" role="status">Loading transaction…</p>}
       </div>
     );
   const buyer = user?.id === tx.buyer.id;
@@ -31,6 +32,7 @@ function TransactionContent({ id }: { id: string }) {
   const act = (name: string) =>
     action.run(async () => {
       await send(`/transactions/${id}/actions`, { action: name });
+      setFeedback(name === "confirm" ? "Your completion confirmation was saved." : `Transaction ${name === "accept" ? "accepted" : name === "decline" ? "declined" : "cancelled"}.`);
       result.reload();
     });
   return (
@@ -119,6 +121,7 @@ function TransactionContent({ id }: { id: string }) {
                     rating: Number(values.rating),
                     body: values.body,
                   });
+                  setFeedback("Your review was saved.");
                   result.reload();
                 });
               }}
@@ -208,6 +211,7 @@ function TransactionContent({ id }: { id: string }) {
         <button onClick={result.reload} disabled={result.loading}>
           Refresh transaction
         </button>
+        {feedback && <p className="success" role="status">{feedback}</p>}
         <ErrorText>{action.error || result.error}</ErrorText>
       </aside>
     </div>
