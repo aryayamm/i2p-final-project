@@ -463,6 +463,17 @@ section h2 {
   background: var(--surface);
   opacity: 0.9;
 }
+.dialog[aria-labelledby="bid-confirmation-title"] {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+.dialog[aria-labelledby="bid-confirmation-title"]::backdrop {
+  background: color-mix(in srgb, var(--text) 55%, transparent);
+  opacity: 1;
+}
 .table-wrap {
   overflow-x: auto;
 }
