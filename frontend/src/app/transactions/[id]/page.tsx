@@ -1,4 +1,5 @@
 "use client";
+import { NextStep, TransactionTracker } from "@/components/deal-guidance";
 import Link from "next/link";
 import { use, useState } from "react";
 import { money, send, useAction, useResource } from "@/lib/api";
@@ -53,6 +54,8 @@ function TransactionContent({ id }: { id: string }) {
       <div className="main-column stack">
         <h1>Transaction detail</h1>
         <StatusTag status={tx.status} />
+        <TransactionTracker transaction={tx} />
+        <NextStep action={tx.next_action} waitingOn={tx.waiting_on} />
         <section className="stack small-gap">
           <h2>Item summary</h2>
           <Link href={`/listings/${tx.listing.id}`}>{tx.listing.title}</Link>
@@ -117,7 +120,7 @@ function TransactionContent({ id }: { id: string }) {
           )}
           {tx.status === "completed" && !ownReview && (
             <form
-              className="stack mt-4"
+              id="review-deal" className="stack mt-4"
               onSubmit={(event) => {
                 event.preventDefault();
                 const values = Object.fromEntries(
@@ -169,7 +172,7 @@ function TransactionContent({ id }: { id: string }) {
               <button
                 className="primary"
                 disabled={action.busy}
-                onClick={() => act("accept")}
+                id="accept-deal" onClick={() => act("accept")}
               >
                 Accept transaction
               </button>
@@ -191,9 +194,9 @@ function TransactionContent({ id }: { id: string }) {
               <button
                 className="primary"
                 disabled={action.busy}
-                onClick={() => act("confirm")}
+                id="complete-deal" onClick={() => act("confirm")}
               >
-                Confirm exchange completed
+                Mark as completed
               </button>
               <ErrorText>{actionName === "confirm" && action.error}</ErrorText>
             </>

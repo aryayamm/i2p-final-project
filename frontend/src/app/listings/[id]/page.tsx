@@ -1,4 +1,5 @@
 "use client";
+import { CopyUsername } from "@/components/deal-guidance";
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -205,6 +206,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
         />
       )}
       <aside className="side-column stack">
+        {listing.deal_guidance && <section className="next-step stack small-gap"><h2>{listing.deal_guidance.title}</h2><p>{listing.deal_guidance.message}</p>{listing.deal_guidance.copy_value && <CopyUsername value={listing.deal_guidance.copy_value} />}</section>}
         <section className="stack small-gap">
           <h2>
             {listing.kind === "auction" ? "Auction" : "Negotiable listing"}
@@ -328,7 +330,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
                 );
               }}
             >
-              <Field label="Exact public username">
+              <Field label="Buyer’s exact public username">
                 <input
                   value={username}
                   onChange={(e) => {

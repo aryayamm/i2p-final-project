@@ -31,6 +31,7 @@ export type Estimate = {
   label: string;
 };
 export type Listing = {
+  deal_guidance?: { title: string; message: string; copy_value: string | null };
   id: string;
   title: string;
   description: string;
@@ -81,6 +82,10 @@ export type Bid = {
 };
 export type Contact = { method: string; value: string };
 export type Transaction = {
+  next_action: NextAction;
+  waiting_on: string | null;
+  current_step: string;
+  timeline: { label: string; state: "completed" | "current" | "upcoming"; timestamp: string | null }[];
   id: string;
   status: string;
   price: number;
@@ -123,3 +128,21 @@ export type Config = {
   categories: string[];
   conditions: string[];
 };
+export type NextAction = { message: string; button: string | null; target: string | null };
+export type ActionInbox = {
+  count: number;
+  items: { type: string; title: string; link: string; transaction_id: string | null }[];
+};
+export type Deal = {
+  id: string;
+  transaction_id: string | null;
+  title: string;
+  link: string;
+  price: number | null;
+  status: string;
+  other_party: Person | null;
+  current_step: string;
+  next_action: NextAction;
+  waiting_on: string | null;
+};
+export type Deals = { count: number; groups: { action_needed: Deal[]; in_progress: Deal[]; done: Deal[] } };

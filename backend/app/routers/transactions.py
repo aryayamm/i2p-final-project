@@ -5,8 +5,21 @@ from app.core.security import verified_user
 from app.models.entities import User, Listing, Bid, Transaction, Review
 from app.schemas.inputs import Selection, TransactionAction, ReviewInput
 from app.services.market import require_record, require_owner, user_public, listing_public
+from app.services.deals import transaction_guidance, deal_summary
 
 router = APIRouter(tags=["Transactions"])
+
+
+@router.get("/me/actions")
+def my_actions(user=Depends(verified_user), db=Depends(get_db)):
+    _, actions = deal_summary(db, user)
+    return {"items": actions, "count": len(actions)}
+
+
+@router.get("/me/deals")
+def my_deals(user=Depends(verified_user), db=Depends(get_db)):
+    groups, actions = deal_summary(db, user)
+    return {"groups": groups, "count": len(actions)}
 
 
 @router.get("/buyers/{username}")
@@ -67,7 +80,11 @@ def detail(transaction_id: str, user=Depends(verified_user), db=Depends(get_db))
     buyer = db.get(User, transaction.buyer_id)
     listing = db.get(Listing, transaction.listing_id)
     reviews = db.scalars(select(Review).where(Review.transaction_id == transaction.id)).all()
+    other = buyer if user.id == seller.id else seller
+    guidance = transaction_guidance(transaction, user.id, other.username,
+                                   any(review.author_id == user.id for review in reviews))
     return {"id": transaction.id, "status": transaction.status, "price": transaction.price,
+            **{key: value for key, value in guidance.items() if key != "action_type"},
             "seller_confirmed": transaction.seller_confirmed, "buyer_confirmed": transaction.buyer_confirmed,
             "listing": listing_public(db, listing, user), "seller": user_public(db, seller),
             "buyer": user_public(db, buyer), "seller_contact": {"method": listing.contact_method, "value": listing.contact_value},

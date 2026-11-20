@@ -2,6 +2,9 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { Welcome } from "./getting-started";
+import { Bell } from "lucide-react";
+import type { ActionInbox } from "@/lib/types";
 import { Search } from "lucide-react";
 import { Avatar } from "./ui";
 import { api, send, useAction } from "@/lib/api";
@@ -40,6 +43,25 @@ export function Shell({ children }: { children: React.ReactNode }) {
     return () => document.removeEventListener("pointerdown", dismiss);
   }, []);
   const path = usePathname();
+  const [inbox, setInbox] = useState<ActionInbox>({count: 0, items: []});
+  const [inboxError, setInboxError] = useState("");
+  useEffect(() => {
+    let alive = true; let busy = false;
+    setInbox({count: 0, items: []});
+    if (!user?.verified) return;
+    const refreshActions = async () => {
+      if (document.hidden || busy) return;
+      busy = true;
+      try { const data = await api<ActionInbox>("/me/actions"); if (alive) { setInbox(data); setInboxError(""); } }
+      catch { if (alive) setInboxError("Could not refresh actions. Try opening My deals."); }
+      finally { busy = false; }
+    };
+    void refreshActions();
+    const timer = setInterval(refreshActions, 30000);
+    document.addEventListener("visibilitychange", refreshActions);
+    window.addEventListener("agora-actions-changed", refreshActions);
+    return () => { alive = false; clearInterval(timer); document.removeEventListener("visibilitychange", refreshActions); window.removeEventListener("agora-actions-changed", refreshActions); };
+  }, [user?.id, user?.verified, path]);
   const router = useRouter();
   async function refresh() {
     try {
@@ -107,6 +129,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
           >
             Sell item
           </Link>
+          <Link className="deals-nav" href="/deals">My deals <span className="count-badge">{inbox.count}</span></Link>
+          <details className="actions-menu"><summary aria-label={`Action needed: ${inbox.count}`}><Bell size={20} aria-hidden="true"/><span className="count-badge">{inbox.count}</span></summary><div className="actions-dropdown"><h2>Action needed</h2>{inboxError && <p role="alert">{inboxError}</p>}{inbox.items.map(item => <Link key={item.link} href={item.link} onClick={event => event.currentTarget.closest("details")?.removeAttribute("open")}>{item.title}</Link>)}{!inbox.items.length && <p>{user?.verified ? "You’re all caught up." : "Log in with a verified account to see actions."}</p>}<Link href="/deals" onClick={event => event.currentTarget.closest("details")?.removeAttribute("open")}>See all deals</Link></div></details>
           {user ? (
             <div
               className="profile-menu"
@@ -129,15 +153,18 @@ export function Shell({ children }: { children: React.ReactNode }) {
               }}
             >
               <button
+                aria-label="Profile"
                 aria-expanded={menu || hovered}
                 aria-controls="profile-menu"
                 onClick={() => setMenu(!menu)}
               >
-                <Avatar person={user} />
-                Profile
+                <Avatar person={user} /><span className="mobile-deal-count count-badge">{inbox.count}</span>
+                <span className="profile-label">Profile</span>
               </button>
               {(menu || hovered) && (
                 <div id="profile-menu" className="profile-dropdown">
+                  <Link href="/deals" onClick={() => { setMenu(false); setHovered(false); }}>My deals ({inbox.count})</Link>
+                  <Link href="/guide" onClick={() => { setMenu(false); setHovered(false); }}>How it works</Link>
                   <Link
                     href={`/profile/${user.id}`}
                     onClick={() => {
@@ -191,6 +218,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <Link href="/verify-email">Resend verification</Link>
         </div>
       )}
+      {user && <Welcome key={user.id} userId={user.id} />}
       <main id="content">{children}</main>
     </Session.Provider>
   );

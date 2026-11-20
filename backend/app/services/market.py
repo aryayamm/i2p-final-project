@@ -83,6 +83,15 @@ def listing_public(db, listing, user=None):
     if listing.estimate_id:
         output["estimate"] = estimate_public(db.get(Estimate, listing.estimate_id))
     if user:
+        own = user.id == listing.seller_id
+        output["deal_guidance"] = {
+            "title": "How to sell" if own else "How to buy",
+            "message": "When a buyer contacts you, ask for their username, then Select buyer."
+                if own else f"Contact the seller and give them your username @{user.username}."
+                + (" For auctions, place a bid; the seller selects a bidder after bidding ends."
+                   if listing.kind == "auction" else " Agree on the price and pickup together."),
+            "copy_value": None if own else user.username,
+        }
         output["transaction_ids"] = list(db.scalars(select(Transaction.id).where(
             Transaction.listing_id == listing.id,
             (Transaction.buyer_id == user.id) | (Transaction.seller_id == user.id))

@@ -39,6 +39,7 @@ export async function api<T>(
         : "The API is unavailable. It may be waking from a cold start; try again shortly.", fields);
 
   }
+  if (options.method && options.method !== "GET") window.dispatchEvent(new Event("agora-actions-changed"));
   return data as T;
 }
 export function send<T>(path: string, data?: unknown, method = "POST") {
