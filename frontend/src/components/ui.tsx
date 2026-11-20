@@ -1,4 +1,5 @@
 "use client";
+import { Modal } from "./modal";
 import Link from "next/link";
 import {
   Children,
@@ -8,7 +9,6 @@ import {
   useContext,
   useEffect,
   useId,
-  useRef,
   useState,
 } from "react";
 import { Check, Clock, Star } from "lucide-react";
@@ -403,14 +403,8 @@ export function BidConfirmation({
   confirm: () => void;
   busy: boolean;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
   return (
-    <dialog
-      ref={dialog}
-      className="dialog"
+    <Modal
       aria-labelledby="bid-confirmation-title"
       onCancel={close}
     >
@@ -430,6 +424,6 @@ export function BidConfirmation({
           </button>
         </div>
       </div>
-    </dialog>
+    </Modal>
   );
 }

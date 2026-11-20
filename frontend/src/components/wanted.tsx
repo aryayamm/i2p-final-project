@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { Modal } from "./modal";
+import { useState } from "react";
 import { money, send, useAction, useResource } from "@/lib/api";
 import type { Config, Wanted, Photo } from "@/lib/types";
 import { useSession } from "./shell";
@@ -24,7 +25,6 @@ export function WantedEditor({
   inline?: boolean;
   close?: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const [photos, setPhotos] = useState<Pick<Photo, "id" | "thumbnail_url">[]>(
     post?.images || [],
   );
@@ -32,9 +32,6 @@ export function WantedEditor({
   const config = useResource<Config>("/config");
   const action = useAction();
   const { user } = useSession();
-  useEffect(() => {
-    if (!inline) dialog.current?.showModal();
-  }, []);
   const content = (
     <FieldErrors.Provider value={action.fields}>
       {!inline && (
@@ -143,9 +140,9 @@ export function WantedEditor({
   return inline ? (
     content
   ) : (
-    <dialog ref={dialog} className="dialog" onCancel={close}>
+    <Modal aria-label="Edit wanted post" onCancel={close}>
       {content}
-    </dialog>
+    </Modal>
   );
 }
 export function WantedPost({

@@ -2,10 +2,12 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { SellLink } from "./sell-link";
 import { Welcome } from "./getting-started";
-import { Bell } from "lucide-react";
+import { Notifications } from "./notifications";
+import "./header-dialog.css";
 import type { ActionInbox } from "@/lib/types";
-import { Search } from "lucide-react";
+import { Handshake, Search } from "lucide-react";
 import { Avatar } from "./ui";
 import { api, send, useAction } from "@/lib/api";
 import type { SessionUser } from "@/lib/types";
@@ -117,20 +119,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
             Marketplace
           </Link>
           <Link
-            aria-current={path === "/forum" ? "page" : undefined}
+            aria-current={path.startsWith("/forum") ? "page" : undefined}
             href="/forum"
           >
             Buyer forum
           </Link>
-          <Link
-            className="button accent sell-button"
-            aria-current={path === "/sell" ? "page" : undefined}
-            href="/sell"
-          >
-            Sell item
+          <SellLink current={path === "/sell"} />
+          <Link className="nav-icon" href="/deals" aria-label={`My deals, ${inbox.count} need action`}
+            aria-current={path === "/deals" ? "page" : undefined}>
+            <Handshake size={20} aria-hidden="true" /><span className="count-badge">{inbox.count}</span>
           </Link>
-          <Link className="deals-nav" href="/deals">My deals <span className="count-badge">{inbox.count}</span></Link>
-          <details className="actions-menu"><summary aria-label={`Action needed: ${inbox.count}`}><Bell size={20} aria-hidden="true"/><span className="count-badge">{inbox.count}</span></summary><div className="actions-dropdown"><h2>Action needed</h2>{inboxError && <p role="alert">{inboxError}</p>}{inbox.items.map(item => <Link key={item.link} href={item.link} onClick={event => event.currentTarget.closest("details")?.removeAttribute("open")}>{item.title}</Link>)}{!inbox.items.length && <p>{user?.verified ? "You’re all caught up." : "Log in with a verified account to see actions."}</p>}<Link href="/deals" onClick={event => event.currentTarget.closest("details")?.removeAttribute("open")}>See all deals</Link></div></details>
+          <Notifications inbox={inbox} error={inboxError} verified={!!user?.verified} />
           {user ? (
             <div
               className="profile-menu"
@@ -158,7 +157,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 aria-controls="profile-menu"
                 onClick={() => setMenu(!menu)}
               >
-                <Avatar person={user} /><span className="mobile-deal-count count-badge">{inbox.count}</span>
+                <Avatar person={user} />
                 <span className="profile-label">Profile</span>
               </button>
               {(menu || hovered) && (

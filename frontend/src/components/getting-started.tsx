@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { Modal } from "./modal";
+import { useEffect, useState } from "react";
 import { Search, Phone, UserCheck, Check, Star } from "lucide-react";
 import Link from "next/link";
 export const slides = [
@@ -18,15 +19,13 @@ export function GuideContent() {
 export function Welcome({ userId }: { userId: string }) {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);
-  const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => { try { setOpen(localStorage.getItem(`agora-welcome:${userId}`) !== "seen"); } catch { setOpen(true); } }, [userId]);
-  useEffect(() => { if(open) dialog.current?.showModal(); }, [open]);
   function close() { try { localStorage.setItem(`agora-welcome:${userId}`, "seen"); } catch {} setOpen(false); }
   if(!open) return null;
   const slide = slides[step]; const Icon = slide.icon;
-  return <dialog ref={dialog} className="dialog" aria-labelledby="welcome-title" onCancel={close}><div className="stack">
+  return <Modal aria-labelledby="welcome-title" onCancel={close}><div className="stack">
     <p className="caption">Welcome to AgoraP2P · {step + 1} of 5</p><Icon size={36} aria-hidden="true"/><h2 id="welcome-title">{slide.title}</h2><p>{slide.text}</p>
     {step === 4 && <><p>Auctions: sellers select a bidder after expiry; winning is not automatic.</p><p>Wanted: post what you need in Buyer forum and arrange details externally.</p></>}
     <div className="row wrap"><button onClick={close}>Skip tour</button>{step > 0 && <button onClick={() => setStep(step-1)}>Back</button>}<button className="primary" onClick={() => step === 4 ? close() : setStep(step+1)}>{step === 4 ? "Get started" : "Next"}</button></div><Link href="/guide" onClick={close}>Read How it works</Link>
-  </div></dialog>;
+  </div></Modal>;
 }
