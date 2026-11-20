@@ -9,10 +9,10 @@ from sqlalchemy.dialects.postgresql import insert
 from app.core.config import settings
 from app.core.db import get_db
 from app.core.security import verified_user, limit
-from app.models.entities import Image, Estimate, uid
-from app.schemas.inputs import ItemDetails
+from app.models.entities import Listing, Image, Estimate, uid
+from app.schemas.inputs import EstimateRequest
 from app.services.market import require_record, image_public, estimate_public
-from app.services.estimates import fingerprint, generate_estimate
+from app.services.estimates import fingerprint, item_fingerprint, volatile_item, generate_estimate, validate_estimate_privacy
 
 router = APIRouter(tags=["Images and price estimates"])
 MAX_UPLOAD = 8 * 1024 * 1024
@@ -87,15 +87,23 @@ def delete_image(image_id: str, user=Depends(verified_user), db=Depends(get_db))
 
 
 @router.post("/estimates")
-def estimate(data: ItemDetails, user=Depends(verified_user), db=Depends(get_db)):
+def estimate(data: EstimateRequest, user=Depends(verified_user), db=Depends(get_db)):
+    if data.listing_id:
+        listing = require_record(db, Listing, data.listing_id)
+        if listing.seller_id != user.id:
+            raise HTTPException(403, "Only the seller can estimate this listing.")
+    validate_estimate_privacy(data, user)
     key = fingerprint(data)
     cached = db.scalar(select(Estimate).where(Estimate.owner_id == user.id, Estimate.fingerprint == key))
     if cached:
         return estimate_public(cached)
     limit(db, "estimate", user.id, 5)
     result = generate_estimate(data)
+    volatile = volatile_item(data) and data.reference_price is None
+    if volatile:
+        result.confidence = "low"
     # Two identical in-flight calls may finish together. Keep one cached result.
-    db.execute(insert(Estimate).values(id=uid(), owner_id=user.id, fingerprint=key, **result.model_dump())
+    db.execute(insert(Estimate).values(id=uid(), owner_id=user.id, fingerprint=key, item_fingerprint=item_fingerprint(data), volatile=volatile, **result.model_dump())
                .on_conflict_do_nothing(index_elements=[Estimate.owner_id, Estimate.fingerprint]))
     stored = db.scalar(select(Estimate).where(Estimate.owner_id == user.id, Estimate.fingerprint == key))
     return estimate_public(stored)

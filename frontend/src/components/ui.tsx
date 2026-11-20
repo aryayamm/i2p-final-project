@@ -330,15 +330,19 @@ export function ContactCard({ contact }: { contact: Contact }) {
     </div>
   );
 }
-export function EstimateView({ estimate }: { estimate: Estimate }) {
+export function EstimateView({ estimate, seller = false, editHref }: { estimate: Estimate; seller?: boolean; editHref?: string }) {
   return (
     <section className="estimate">
-      <h2>AI price estimate</h2>
+      <h2>{seller ? "AI price estimate" : "AI estimate made when posted"}</h2>
       <p>
-        {money(estimate.low)}–{money(estimate.high)}
+        {money(estimate.low)}–{money(estimate.high)}, confidence {estimate.confidence}
       </p>
+      {estimate.factors.length > 0 && <ul>{estimate.factors.map((factor, index) => <li key={index}>{factor}</li>)}</ul>}
       <p>{estimate.explanation}</p>
+      {estimate.volatile && <p className="warning">Prices for this item change fast. Check current listings.</p>}
+      <p className="caption">Based on general knowledge, may be out of date.</p>
       <p className="caption">{estimate.label}</p>
+      {editHref && <Link href={editHref}>Manage published estimate</Link>}
     </section>
   );
 }

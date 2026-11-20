@@ -56,3 +56,25 @@ def test_ended_auction_actions(client, users):
     assert detail['waiting_on'] is None
     assert detail['next_action']['button'] is None
     assert not any(step['state'] == 'current' for step in detail['timeline'])
+
+
+def test_cancelled_deal_guidance_for_both_parties(client, users):
+    login(client, "seller")
+    item = publish(client)
+    tx = client.post(f"/listings/{item}/select-buyer", json={"username": "buyer", "price": 100}).json()["id"]
+    login(client, "buyer")
+    client.post(f"/transactions/{tx}/actions", json={"action": "accept"})
+    login(client, "seller")
+    client.post(f"/transactions/{tx}/actions", json={"action": "confirm"})
+    detail = client.get(f"/transactions/{tx}").json()
+    assert detail["waiting_on"] == "buyer" and detail["next_action"]["button"] is None
+    login(client, "buyer")
+    assert client.get(f"/transactions/{tx}").json()["next_action"]["button"] == "Mark as completed"
+    client.post(f"/transactions/{tx}/actions", json={"action": "cancel"})
+    for role in ("buyer", "seller"):
+        login(client, role)
+        detail = client.get(f"/transactions/{tx}").json()
+        assert detail["waiting_on"] is None and detail["next_action"]["button"] is None
+        assert detail["current_step"] == "Cancelled"
+        assert client.get("/me/deals").json()["groups"]["done"][0]["id"] == tx
+        assert client.get("/me/actions").json()["count"] == 0

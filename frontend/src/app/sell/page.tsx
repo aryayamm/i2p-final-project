@@ -1,4 +1,5 @@
 "use client";
+import { ProfileContactFields } from "@/components/profile-contact-fields";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Upload } from "lucide-react";
@@ -24,6 +25,11 @@ function Editor({ listing }: { listing?: Listing }) {
   const [estimate, setEstimate] = useState<Estimate | null>(
     listing?.estimate || null,
   );
+  const [published, setPublished] = useState(!!listing?.estimate);
+  const [showEstimate, setShowEstimate] = useState(!!listing?.estimate);
+  const [referencePrice, setReferencePrice] = useState("");
+  const [referenceNote, setReferenceNote] = useState("");
+  const revision = useRef(0);
   const [kind, setKind] = useState(listing?.kind || "negotiable");
   const [preview, setPreview] = useState<string | null>(null);
   useEffect(
@@ -73,7 +79,8 @@ function Editor({ listing }: { listing?: Listing }) {
                   ? new Date(`${values.ends_at}:00+08:00`).toISOString()
                   : null,
               image_ids: photos.map((p) => p.id),
-              estimate_id: estimate?.id || null,
+              estimate_id: showEstimate ? estimate?.id : null,
+              show_estimate: showEstimate && !!estimate,
             };
             const saved = await send<Listing>(
               listing ? `/listings/${listing.id}` : "/listings",
@@ -88,8 +95,11 @@ function Editor({ listing }: { listing?: Listing }) {
             ["title", "description", "category", "condition"].includes(
               (event.target as unknown as { name: string }).name,
             )
-          )
+          ) {
+            revision.current++;
             setEstimate(null);
+            setShowEstimate(false);
+          }
         }}
       >
         <Field label="Title">
@@ -128,27 +138,7 @@ function Editor({ listing }: { listing?: Listing }) {
               ))}
             </select>
           </Field>
-          <Field label="Contact method">
-            <input
-              name="contact_method"
-              defaultValue={listing?.contact_method || user?.contact_method}
-              required
-              maxLength={40}
-              placeholder="Phone, Instagram, or another method"
-            />
-          </Field>
-          <Field label="Contact value">
-            <input
-              name="contact_value"
-              defaultValue={listing?.contact_value || user?.contact_value}
-              required
-              maxLength={254}
-            />
-            <span className="caption">
-              Visible only to verified users. Your login email stays private
-              unless you enter it here.
-            </span>
-          </Field>
+          <ProfileContactFields post={listing} />
         </div>
         <Field label="Pickup note">
           <input
@@ -322,29 +312,53 @@ function Editor({ listing }: { listing?: Listing }) {
           <h2>AI price estimate</h2>
           <p className="caption">
             Optional. Gemini receives only the title, description, category, and
-            condition. Do not include personal information in those fields.
+            condition, plus your optional reference price and note. Keep personal details out of these fields.
           </p>
+          <Field label="Current price of a similar item (optional)">
+            <input type="number" min="0" max="100000000" step="1" value={referencePrice}
+              onChange={e => { setReferencePrice(e.target.value); revision.current++; setEstimate(null); setShowEstimate(false); }} />
+          </Field>
+          <Field label="Reference note (optional)">
+            <input maxLength={100} placeholder="Ruten, used, same model" value={referenceNote}
+              onChange={e => { setReferenceNote(e.target.value); revision.current++; setEstimate(null); setShowEstimate(false); }} />
+          </Field>
           <button
             type="button"
             disabled={ai.busy}
             onClick={() =>
               ai.run(async () => {
                 const values = Object.fromEntries(new FormData(form.current!));
-                setEstimate(
-                  await send<Estimate>("/estimates", {
+                const requestedRevision = revision.current;
+                const suggestion = await send<Estimate>("/estimates", {
                     title: values.title,
                     description: values.description,
                     category: values.category,
                     condition: values.condition,
-                  }),
-                );
+                    listing_id: listing?.id,
+                    reference_price: referencePrice === "" ? null : Number(referencePrice),
+                    reference_note: referenceNote || null,
+                  });
+                if (requestedRevision === revision.current) {
+                  setEstimate(suggestion);
+                  setShowEstimate(false);
+                }
               })
             }
           >
             {ai.busy ? "Requesting estimate…" : "Suggest a price"}
           </button>
           <ErrorText>{ai.error}</ErrorText>
-          {estimate && <EstimateView estimate={estimate} />}
+          {listing && published && <button type="button" disabled={ai.busy} onClick={() => ai.run(async () => {
+            await send("/listings/" + listing.id + "/estimate", undefined, "DELETE");
+            setPublished(false);
+            setEstimate(null);
+            setShowEstimate(false);
+          })}>Remove published estimate</button>}
+          {estimate && <>
+            <EstimateView estimate={estimate} seller />
+            <label><input type="checkbox" checked={showEstimate} onChange={e => setShowEstimate(e.target.checked)} />
+              Show this AI estimate on my listing</label>
+          </>}
         </section>
         <ErrorText>{actionName === "save" && action.error}</ErrorText>
         <button className="primary" disabled={action.busy || !config.data}>

@@ -133,7 +133,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
             <dd>{listing.pickup_note}</dd>
           </dl>
         </section>
-        {listing.estimate && <EstimateView estimate={listing.estimate} />}
+        {listing.estimate && <EstimateView estimate={listing.estimate} editHref={own ? `/sell?listing=${id}` : undefined} />}
         {listing.kind === "auction" && (
           <section className="stack">
             <div>
@@ -330,7 +330,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
                 );
               }}
             >
-              <Field label="Buyer’s exact public username">
+              <Field label="Buyerâ€™s exact public username">
                 <input
                   value={username}
                   onChange={(e) => {

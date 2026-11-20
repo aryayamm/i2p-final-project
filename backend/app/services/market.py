@@ -1,3 +1,4 @@
+from app.services.estimates import item_fingerprint
 from fastapi import HTTPException
 from sqlalchemy import select, func
 from app.core.db import database_now
@@ -65,7 +66,8 @@ def image_public(image):
 
 def estimate_public(estimate):
     return {"id": estimate.id, "low": estimate.low, "high": estimate.high,
-            "explanation": estimate.explanation,
+            "confidence": estimate.confidence, "factors": estimate.factors, "volatile": estimate.volatile,
+            "created_at": estimate.created_at, "explanation": estimate.explanation,
             "label": "AI-generated estimate. Actual resale prices may differ."}
 
 
@@ -80,8 +82,10 @@ def listing_public(db, listing, user=None):
                   seller=user_public(db, listing.seller_id),
                   images=[image_public(image) for image in photos], estimate=None,
                   has_bids=highest is not None, transaction_ids=[])
-    if listing.estimate_id:
-        output["estimate"] = estimate_public(db.get(Estimate, listing.estimate_id))
+    if listing.show_estimate and listing.estimate_id:
+        snapshot = db.get(Estimate, listing.estimate_id)
+        if snapshot and snapshot.item_fingerprint == item_fingerprint(listing):
+            output["estimate"] = estimate_public(snapshot)
     if user:
         own = user.id == listing.seller_id
         output["deal_guidance"] = {

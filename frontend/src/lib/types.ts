@@ -24,6 +24,10 @@ export type Photo = {
   height: number;
 };
 export type Estimate = {
+  confidence: "low" | "medium" | "high";
+  factors: string[];
+  volatile: boolean;
+  created_at: string;
   id: string;
   low: number;
   high: number;

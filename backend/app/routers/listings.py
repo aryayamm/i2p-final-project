@@ -4,16 +4,16 @@ from sqlalchemy import select, func, or_
 from app.core.db import get_db, database_now
 from app.core.security import optional_user, verified_user
 from app.models.entities import Listing, User, Bid, Image, Transaction, Estimate
-from app.schemas.inputs import ListingInput, BidInput
+from app.schemas.inputs import ListingInput, BidInput, Category
 from app.services.market import (require_record, require_owner, listing_public, bid_max,
                                  listing_status, assert_editable, validate_images, user_public, prime_public_users)
-from app.services.estimates import fingerprint
+from app.services.estimates import item_fingerprint
 
 router = APIRouter(prefix="/listings", tags=["Listings"])
 
 
 @router.get("")
-def search(q: str = Query("", max_length=120), category: Optional[str] = None,
+def search(q: str = Query("", max_length=120), category: Optional[Category] = None,
            condition: Optional[str] = None, university: Optional[str] = None,
            minimum: Optional[int] = Query(None, ge=0), maximum: Optional[int] = Query(None, ge=0),
            sort: Literal["newest", "price_low", "price_high", "ending"] = "newest",
@@ -49,9 +49,11 @@ def apply_listing(db, listing, data, user):
         raise HTTPException(422, "The auction deadline must be in the future.")
     photos = validate_images(db, data.image_ids, user.id, listing.id)
     estimate_id = None
-    if data.estimate_id:
+    if data.show_estimate:
+        if not data.estimate_id:
+            raise HTTPException(422, "Generate an estimate before showing it.")
         estimate = require_record(db, Estimate, data.estimate_id)
-        if estimate.owner_id != user.id or estimate.fingerprint != fingerprint(data):
+        if estimate.owner_id != user.id or estimate.item_fingerprint != item_fingerprint(data):
             raise HTTPException(422, "The price estimate does not match these item details.")
         estimate_id = estimate.id
     for field, value in data.model_dump(exclude={"image_ids", "estimate_id"}).items():
@@ -91,6 +93,15 @@ def edit(listing_id: str, data: ListingInput, user=Depends(verified_user), db=De
     assert_editable(db, listing)
     apply_listing(db, listing, data, user)
     return listing_public(db, listing, user)
+
+
+@router.delete("/{listing_id}/estimate")
+def remove_estimate(listing_id: str, user=Depends(verified_user), db=Depends(get_db)):
+    listing = require_record(db, Listing, listing_id, lock=True)
+    require_owner(listing, user)
+    listing.show_estimate = False
+    listing.estimate_id = None
+    return {"message": "Estimate removed."}
 
 
 @router.post("/{listing_id}/close")

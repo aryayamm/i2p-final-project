@@ -1,3 +1,5 @@
+from typing import get_args
+from app.schemas.inputs import Category
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from app.core.config import settings
@@ -27,7 +29,7 @@ def health():
 @app.get("/config")
 def config():
     return {"dev_mode": settings.dev_mode, "domains": list(settings.allowed_domains),
-            "categories": ["Books", "Electronics", "Furniture", "Clothing", "Sports", "Other"],
+            "categories": list(get_args(Category)),
             "conditions": ["New", "Like new", "Good", "Fair"]}
 
 

@@ -1,4 +1,5 @@
 "use client";
+import { ProfileContactFields } from "@/components/profile-contact-fields";
 import { Modal } from "./modal";
 import { useState } from "react";
 import { money, send, useAction, useResource } from "@/lib/api";
@@ -98,22 +99,7 @@ export function WantedEditor({
             defaultValue={post?.budget ?? ""}
           />
         </Field>
-        <Field label="Contact method">
-          <input
-            name="contact_method"
-            required
-            maxLength={40}
-            defaultValue={post?.contact_method || user?.contact_method}
-          />
-        </Field>
-        <Field label="Contact value">
-          <input
-            name="contact_value"
-            required
-            maxLength={254}
-            defaultValue={post?.contact_value || user?.contact_value}
-          />
-        </Field>
+        <ProfileContactFields post={post} />
         <PhotoPicker
           photos={photos}
           onChange={setPhotos}

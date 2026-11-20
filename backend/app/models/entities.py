@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 from uuid import uuid4
-from sqlalchemy import (Column, String, Integer, Boolean, DateTime, ForeignKey,
+from sqlalchemy import (JSON, Column, String, Integer, Boolean, DateTime, ForeignKey,
                         Text, Index, CheckConstraint, UniqueConstraint, text)
 from app.core.db import Base
 
@@ -50,6 +50,10 @@ class Estimate(Base):
     __tablename__ = "estimates"
     id = Column(String(36), primary_key=True, default=uid)
     owner_id = Column(ForeignKey("users.id"), nullable=False)
+    item_fingerprint = Column(String(64))
+    confidence = Column(String(6))
+    factors = Column(JSON)
+    volatile = Column(Boolean)
     fingerprint = Column(String(64), nullable=False)
     low = Column(Integer, nullable=False)
     high = Column(Integer, nullable=False)
@@ -74,6 +78,7 @@ class Listing(Base):
     minimum_increment = Column(Integer, nullable=True)
     ends_at = Column(DateTime(timezone=True), nullable=True)
     status = Column(String(24), nullable=False, default="available", index=True)
+    show_estimate = Column(Boolean, nullable=False, server_default=text("false"))
     estimate_id = Column(ForeignKey("estimates.id"), nullable=True)
     seed_data = Column(Boolean, nullable=False, default=False)
     created_at = Column(DateTime(timezone=True), nullable=False, default=now, index=True)

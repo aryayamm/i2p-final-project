@@ -1,8 +1,8 @@
 from datetime import datetime
-from typing import List, Optional, Literal
+from typing import Annotated, List, Optional, Literal
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
-Category = Literal["Books", "Electronics", "Furniture", "Clothing", "Sports", "Other"]
+Category = Literal["Books", "Electronics", "Furniture", "Clothing", "Sports", "Appliances", "Kitchen & Dining", "Home & Dorm", "Bags & Accessories", "Shoes", "Bikes & Scooters", "Stationery & Supplies", "Musical Instruments", "Games & Hobbies", "Beauty & Personal Care", "Other"]
 Condition = Literal["New", "Like new", "Good", "Fair"]
 
 
@@ -64,7 +64,14 @@ class ItemDetails(Input):
     condition: Condition
 
 
+class EstimateRequest(ItemDetails):
+    reference_price: Optional[int] = Field(default=None, ge=0, le=100000000, strict=True)
+    reference_note: Optional[str] = Field(default=None, max_length=100)
+    listing_id: Optional[str] = Field(default=None, max_length=36)
+
+
 class ListingInput(ItemDetails, Contact):
+    show_estimate: bool = False
     pickup_note: str = Field(min_length=1, max_length=500)
     kind: Literal["negotiable", "auction"]
     price: int = Field(ge=0, le=100000000, strict=True)
@@ -122,6 +129,8 @@ class WantedInput(Contact):
 
 
 class EstimateResult(Input):
+    confidence: Literal["low", "medium", "high"]
+    factors: List[Annotated[str, Field(min_length=1, max_length=100)]] = Field(max_length=3)
     low: int = Field(ge=0, le=100000000, strict=True)
     high: int = Field(ge=0, le=100000000, strict=True)
     explanation: str = Field(min_length=1, max_length=1000)

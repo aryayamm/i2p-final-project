@@ -59,18 +59,18 @@ For this workspace's installed Homebrew tools, add `/opt/homebrew/opt/node@22/bi
 - `backend/migrations/`: Alembic schema history.
 - `backend/scripts/seed.py`: labeled Python demo seeder.
 - `backend/tests/`: PostgreSQL-backed pytest suite; providers are mocked where indicated.
-- `frontend/src/app/`: the original ten App Router pages plus the approved `/forum/new` wanted-creation page. Framework-generated not-found handling is not an additional product page.
+- `frontend/src/app/`: Marketplace, listings, profiles, Buyer forum, selling, authentication, transaction detail, My deals (`/deals`) and How it works (`/guide`).
 - `frontend/src/components/`: listing cards, rating display, verification badge, countdown, status tags, contact gating, forms.
 
 ## Assumptions
 
-- UI revision: `/forum/new` is the only additional route. New wanted posts redirect to `/forum?post=<id>` with the matching feed entry expanded.
+- Use `/forum/new` to create a wanted post. New wanted posts redirect to `/forum?post=<id>` with the matching feed entry expanded.
 - Campus remains derived from the account email. Bio is the only new editable text field (500 characters; Unicode text is allowed, invisible control characters are rejected). Contact handle reuses the existing private contact value.
 - Avatars and wanted reference pictures reuse the verified-user Cloudinary upload pipeline. Each image can belong to one listing, wanted post, or avatar at a time. Removing/replacing it detaches it; unused uploads can be permanently deleted through the sell form's existing library.
 - The Transactions profile tab is owner-only. Other visitors see Listings, Wanted, and Reviews; transaction/contact permissions are unchanged.
 - The supplied logo remains intact. Derived App Router icons use a padded square canvas, and the navbar displays the derived image beside the wordmark.
 
-- Categories: Books, Electronics, Furniture, Clothing, Sports, Other. Conditions: New, Like new, Good, Fair. The API supplies these options.
+- Categories: Books, Electronics, Furniture, Clothing, Sports, Appliances, Kitchen & Dining, Home & Dorm, Bags & Accessories, Shoes, Bikes & Scooters, Stationery & Supplies, Musical Instruments, Games & Hobbies, Beauty & Personal Care, Other. Conditions: New, Like new, Good, Fair. The API supplies these options.
 - Public usernames are immutable, lowercase, and 3–30 letters/numbers/underscores. Email addresses are normalized to lowercase; complete domains are matched against `ALLOWED_DOMAINS`.
 - Prices may be zero (free items), must be whole NT$, and are capped at NT$100,000,000. Auction increments must be positive.
 - Photos are optional, up to eight. This permits a truthful local demo without Cloudinary. There are no fake image URLs in seed data.
@@ -81,7 +81,7 @@ For this workspace's installed Homebrew tools, add `/opt/homebrew/opt/node@22/bi
 - Listing edits replace the submitted content and photo selection. Removing a photo detaches it; the seller can delete it from “Unused uploaded photos” on the sell form. Listing deletion also detaches photos for explicit cleanup.
 - Buyer selection uses an exact username lookup and matched profile before confirmation. Auction price is always the selected bidder's recorded highest bid, regardless of any price sent by a client.
 - Basic fixed-window rate limits use PostgreSQL: login 20/hour/account; registration 5/hour/email; resend/reset 3/hour/email; AI 5/hour/user; uploads 30/hour/user. Authentication also has a shared IP limit ten times the per-email limit. Proxy IPs may share that limit; arbitrary forwarded headers are not trusted.
-- No automated notifications, bid retractions, automatic auction sale, fraud scoring, disputes, or background keep-alives.
+- The in-app Action needed bell and My deals reflect current transaction and auction states. The bell polls every 30 seconds while the tab is visible. Deal alerts have no email or push delivery. No bid retractions, automatic auction sale, fraud scoring, disputes, or background keep-alives.
 
 ## Authentication and state integrity
 
@@ -127,7 +127,7 @@ Run `alembic upgrade head` against this database before first use. Review migrat
 
 On Render set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`. Uploads pass through FastAPI, which validates content type, decodes the image, rejects files over 8 MB/25 megapixels, strips metadata by re-encoding, resizes to at most 1600×1600 WebP, and requests one fixed 480×360-limited thumbnail. URLs, public/asset IDs, dimensions, byte count, ownership, and order are stored in PostgreSQL. Deletion calls Cloudinary's actual destroy API. No unsigned upload preset is needed.
 
-Create a Google AI Studio key on a **Free-tier project without billing**, and set `GEMINI_API_KEY`. Default model: `gemini-3.5-flash-lite`, currently documented with free input/output. Recheck availability and account-specific limits when connecting. `GEMINI_MODEL` is configurable; there is no automatic paid fallback. The backend uses the documented REST `generateContent` API with JSON Schema output and Pydantic validation. Only the four item-description fields are sent; no user/contact/pickup fields. The UI warns against putting personal information into descriptions. Estimates are requested only by clicking “Suggest a price,” cached by owner and exact item-detail fingerprint, and invalidated when relevant details change. No browsing or invented comparable listings are used.
+Create a Google AI Studio key on a **Free-tier project without billing**, and set `GEMINI_API_KEY`. Default model: `gemini-3.5-flash-lite`, currently documented with free input/output. Recheck availability and account-specific limits when connecting. `GEMINI_MODEL` is configurable; there is no automatic paid fallback. The backend uses the documented REST `generateContent` API with JSON Schema output and Pydantic validation. Only item title, description, category, condition and optional reference price (whole NT$0–100,000,000) and reference note (100 characters) are sent. Keep those text fields free of personal data. Account, contact, pickup and photo fields are excluded. Gemini does not search current listings. Sellers request estimates manually from the sell/edit form, with five uncached requests per hour per account. Cached results are private to the owner and keyed by the item details and reference inputs. Results include a whole-NT$ range, confidence and up to three factors. Fast-moving items without a reference price get low confidence and a warning. A seller may opt in to publish a read-only snapshot, remove it later, or rerun after changing item details. Publication defaults off. Existing listings retain their categories; legacy estimates are private.
 
 ### 3. Render Free API
 
@@ -169,7 +169,7 @@ The UI polls auction data every 15 seconds only while the detail page is visible
 - Live Neon, Render, Vercel, Cloudinary, Resend, and Gemini operation has **not** been verified with account credentials; none were supplied. Provider code is implemented, but real upload/delete, email delivery/DNS, model access, cold starts, and cross-provider production cookies need deployment testing.
 - No real listing photos are seeded. No-photo placeholders explicitly state that no photo was supplied.
 - Cloudinary operations and PostgreSQL commits cannot form one distributed transaction. A database outage immediately after an upload could leave an orphaned Cloudinary asset; use Cloudinary's dashboard to reconcile in that exceptional case. Detached uploads remain stored until explicitly deleted.
-- Fixed-window rate limits are basic abuse controls, not fraud prevention. Proxy IP limits may be shared, and transaction participants receive no automated notifications; they revisit Profile/Transaction detail or contact each other externally.
+- Fixed-window rate limits are basic abuse controls, not fraud prevention. Proxy IP limits may be shared, and participants arrange the exchange externally.
 - Profile/history lists are not paginated in this light-use MVP. Marketplace and wanted feed pagination/search are server-side. Public users/avatars/ratings are batched for listing feeds, bids, forum feeds, profile reviews and transaction lists; wanted images are batched in feeds/profiles. Some existing listing/history queries remain per-item and are not optimized for large traffic.
 - The example local database uses trust authentication on loopback only. Production must use Neon credentials/TLS and a new random JWT secret.
 - Auction expiry is a derived API state rather than a scheduled database mutation; it is evaluated on every read/action, including after cold starts.
@@ -211,7 +211,7 @@ Tests refuse database names without an `_test` suffix and truncate that database
 
 - **29 pytest cases passed** on local PostgreSQL 17: exact domains, token expiry/reuse, duplicate registration, reset/logout session invalidation, Origin checks/rate limits, unverified restrictions, ownership/private contacts, minimum/self/late/concurrent bids, deadline-after-lock-wait, rankings/history, price filters, expired auction selection, concurrent buyer selection, reservations/decline/cancellation, both-party completion/reviews, wanted lifecycle, image compression/invalid types/ownership, and mocked Gemini validation/failure/cache behavior.
 - `npm run typecheck`: passed.
-- `npm run build` using Next.js 16.4.5's supported webpack builder: passed, including all ten product routes. Turbopack production building initially failed due to a local worker/port restriction; the build script uses webpack.
+- `npm run build` using Next.js 16.4.5's supported webpack builder: passed, including the product routes present at the time. Turbopack production building initially failed due to a local worker/port restriction; the build script uses webpack.
 - Alembic initial migration: generated and applied to the local app database.
 - Python seeder: executed successfully against the isolated demo database.
 - Browser checks: registered a labeled demo user, opened DEV verification link, logged in, saved Profile contact details, published/found a negotiable listing, observed Gemini-unavailable without blocking publication, matched/selected a buyer, accepted as buyer, confirmed as both participants, submitted a seller review, and created/edited/closed a wanted post. Published a short-deadline auction, placed a bid, waited for its real deadline, observed Awaiting seller selection, selected the bidder at their recorded highest bid, accepted, and confirmed completion as both participants. Desktop (1280px) and mobile (390px) layouts had no horizontal overflow; mobile filters opened, applied a category, and returned the matching listing.
