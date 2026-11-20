@@ -101,6 +101,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             Buyer forum
           </Link>
           <Link
+            className="button accent sell-button"
             aria-current={path === "/sell" ? "page" : undefined}
             href="/sell"
           >

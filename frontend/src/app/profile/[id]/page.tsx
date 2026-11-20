@@ -6,6 +6,7 @@ import type { Photo, Profile } from "@/lib/types";
 import { useSession } from "@/components/shell";
 import {
   Avatar,
+  ContactCard,
   Identity,
   ErrorText,
   Field,
@@ -205,6 +206,9 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
           </button>
         )}
       </header>
+      {profile.contact_method !== undefined && profile.contact_value !== undefined && (
+        <ContactCard contact={{ method: profile.contact_method, value: profile.contact_value }} />
+      )}
       {saved && (
         <p className="success" role="status">
           Profile saved.
@@ -266,7 +270,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
         {tab === "Listings" && (
           <section>
             <h2>{own ? "My listings" : "Active listings"}</h2>
-            <ListingGrid listings={profile.listings} hideSeller />
+            <ListingGrid listings={profile.listings} hideSeller showSell={own} />
             {own && (
               <p className="caption mt-4">
                 Open a listing to edit, close, delete, or select a buyer.

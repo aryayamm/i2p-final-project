@@ -12,6 +12,11 @@ function Editor({ listing }: { listing?: Listing }) {
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
   const action = useAction();
+  const [actionName, setActionName] = useState("");
+  const runAction = (name: string, task: () => Promise<void>) => {
+    setActionName(name);
+    return action.run(task);
+  };
   const ai = useAction();
   const config = useResource<Config>("/config");
   const library = useResource<Photo[]>("/images");
@@ -56,7 +61,7 @@ function Editor({ listing }: { listing?: Listing }) {
         onSubmit={(event) => {
           event.preventDefault();
           const values = Object.fromEntries(new FormData(event.currentTarget));
-          void action.run(async () => {
+          void runAction("save", async () => {
             const payload = {
               ...values,
               kind,
@@ -173,7 +178,7 @@ function Editor({ listing }: { listing?: Listing }) {
                 if (!file) return;
                 setPreview(URL.createObjectURL(file));
                 event.target.value = "";
-                void action.run(async () => {
+                void runAction("upload", async () => {
                   const body = new FormData();
                   body.append("file", file);
                   const uploaded = await api<Photo>("/images", {
@@ -187,6 +192,7 @@ function Editor({ listing }: { listing?: Listing }) {
               }}
             />
           </label>
+          <ErrorText>{actionName === "upload" && action.error}</ErrorText>
           {preview && (
             <div className="photo-editor">
               <figure>
@@ -238,7 +244,7 @@ function Editor({ listing }: { listing?: Listing }) {
                         type="button"
                         disabled={action.busy}
                         onClick={() =>
-                          action.run(async () => {
+                          runAction(`delete-${photo.id}`, async () => {
                             await send(
                               `/images/${photo.id}`,
                               undefined,
@@ -250,6 +256,7 @@ function Editor({ listing }: { listing?: Listing }) {
                       >
                         Delete stored photo
                       </button>
+                      <ErrorText>{actionName === `delete-${photo.id}` && action.error}</ErrorText>
                     </figure>
                   ))}
               </div>
@@ -339,7 +346,7 @@ function Editor({ listing }: { listing?: Listing }) {
           <ErrorText>{ai.error}</ErrorText>
           {estimate && <EstimateView estimate={estimate} />}
         </section>
-        <ErrorText>{action.error}</ErrorText>
+        <ErrorText>{actionName === "save" && action.error}</ErrorText>
         <button className="primary" disabled={action.busy || !config.data}>
           {action.busy
             ? "Saving…"

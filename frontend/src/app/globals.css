@@ -193,6 +193,45 @@ small {
 .header nav a[aria-current="page"] {
   color: var(--primary);
 }
+.header nav a.sell-button {
+  min-height: 44px;
+  padding: 10px 16px;
+  font-weight: 600;
+  background: var(--accent-text);
+  border-color: var(--accent-text);
+  color: var(--surface);
+}
+.header nav a.sell-button:hover {
+  background: var(--accent-dark);
+}
+.header nav {
+  align-items: center;
+}
+.sell-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 240px;
+  border: 2px dashed var(--primary);
+  border-radius: 4px;
+  background: var(--primary-tint);
+  font-size: 22px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.contact-card {
+  padding: 20px;
+  border: 2px solid var(--primary);
+  border-radius: 4px;
+  background: var(--primary-tint);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.contact-value {
+  font-size: 22px;
+  font-weight: 600;
+  user-select: text;
+}
 .dev-banner {
   padding: 8px 24px;
   font-size: 12px;
@@ -547,13 +586,13 @@ td {
 }
 @media (max-width: 800px) {
   body {
-    padding-top: 144px;
+    padding-top: 148px;
   }
   .header {
-    height: 144px;
+    height: 148px;
     display: grid;
     grid-template-columns: 1fr;
-    grid-template-rows: 40px 48px 40px;
+    grid-template-rows: 40px 48px 44px;
     gap: 0;
     padding: 8px 16px;
   }
@@ -597,7 +636,7 @@ td {
   .filters.is-open {
     display: block;
     position: fixed;
-    top: 144px;
+    top: 148px;
     bottom: 0;
     left: 0;
     z-index: 40;
@@ -711,7 +750,7 @@ select[aria-invalid="true"] {
 }
 .header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(240px, 480px) minmax(0, 1fr);
+  grid-template-columns: minmax(160px, 1fr) minmax(180px, 480px) auto;
   gap: 16px;
 }
 .wordmark {
@@ -864,7 +903,7 @@ summary {
 @media (max-width: 800px) {
   .header {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 40px 48px 40px;
+    grid-template-rows: 40px 48px 44px;
     gap: 0;
   }
   .wordmark {

@@ -6,6 +6,7 @@ import type { Transaction } from "@/lib/types";
 import { useSession } from "@/components/shell";
 import {
   Identity,
+  ContactCard,
   ErrorText,
   Field,
   Gate,
@@ -17,6 +18,7 @@ function TransactionContent({ id }: { id: string }) {
   const result = useResource<Transaction>(`/transactions/${id}`);
   const { user } = useSession();
   const action = useAction();
+  const [actionName, setActionName] = useState("");
   const [feedback, setFeedback] = useState("");
   const tx = result.data;
   if (!tx)
@@ -34,8 +36,9 @@ function TransactionContent({ id }: { id: string }) {
   const confirmed = buyer ? tx.buyer_confirmed : tx.seller_confirmed;
   const ended = ["completed", "declined", "cancelled"].includes(tx.status);
   const ownReview = tx.reviews.find((review) => review.author_id === user?.id);
-  const act = (name: string) =>
-    action.run(async () => {
+  const act = (name: string) => {
+    setActionName(name);
+    return action.run(async () => {
       await send(`/transactions/${id}/actions`, { action: name });
       setFeedback(
         name === "confirm"
@@ -44,6 +47,7 @@ function TransactionContent({ id }: { id: string }) {
       );
       result.reload();
     });
+  };
   return (
     <div className="split">
       <div className="main-column stack">
@@ -75,15 +79,10 @@ function TransactionContent({ id }: { id: string }) {
         </section>
         <section className="stack small-gap">
           <h2>Exchange arrangements</h2>
-          <p className="contact">
-            Seller · {tx.seller_contact.method}: {tx.seller_contact.value}
-          </p>
-          <p className="contact">
-            Buyer ·{" "}
-            {tx.buyer_contact.value
-              ? `${tx.buyer_contact.method}: ${tx.buyer_contact.value}`
-              : "Contact information not yet supplied."}
-          </p>
+          <h3>Seller contact</h3>
+          <ContactCard contact={tx.seller_contact} />
+          <h3>Buyer contact</h3>
+          <ContactCard contact={tx.buyer_contact} />
           <p>Pickup note: {tx.listing.pickup_note}</p>
         </section>
         <section className="stack small-gap">
@@ -124,6 +123,7 @@ function TransactionContent({ id }: { id: string }) {
                 const values = Object.fromEntries(
                   new FormData(event.currentTarget),
                 );
+                setActionName("review");
                 void action.run(async () => {
                   await send(`/transactions/${id}/reviews`, {
                     rating: Number(values.rating),
@@ -152,6 +152,7 @@ function TransactionContent({ id }: { id: string }) {
               <button className="primary" disabled={action.busy}>
                 Submit review
               </button>
+              <ErrorText>{actionName === "review" && (Object.values(action.fields).join(" ") || action.error)}</ErrorText>
             </form>
           )}
         </section>
@@ -172,9 +173,11 @@ function TransactionContent({ id }: { id: string }) {
               >
                 Accept transaction
               </button>
+              <ErrorText>{actionName === "accept" && action.error}</ErrorText>
               <button disabled={action.busy} onClick={() => act("decline")}>
                 Decline transaction
               </button>
+              <ErrorText>{actionName === "decline" && action.error}</ErrorText>
             </>
           ) : (
             <p>Waiting for the selected buyer to accept.</p>
@@ -192,9 +195,11 @@ function TransactionContent({ id }: { id: string }) {
               >
                 Confirm exchange completed
               </button>
+              <ErrorText>{actionName === "confirm" && action.error}</ErrorText>
             </>
           ))}
         {!ended && (
+          <>
           <button
             disabled={action.busy}
             onClick={() => {
@@ -208,6 +213,8 @@ function TransactionContent({ id }: { id: string }) {
           >
             Cancel transaction
           </button>
+              <ErrorText>{actionName === "cancel" && action.error}</ErrorText>
+          </>
         )}
         {ended && (
           <p>
@@ -224,7 +231,7 @@ function TransactionContent({ id }: { id: string }) {
             {feedback}
           </p>
         )}
-        <ErrorText>{action.error || result.error}</ErrorText>
+        <ErrorText>{result.error}</ErrorText>
       </aside>
     </div>
   );

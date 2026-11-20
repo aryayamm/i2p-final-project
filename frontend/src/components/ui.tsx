@@ -255,12 +255,15 @@ export function ListingCard({
 export function ListingGrid({
   listings,
   hideSeller = false,
+  showSell = false,
 }: {
   listings: Listing[];
   hideSeller?: boolean;
+  showSell?: boolean;
 }) {
-  return listings.length ? (
+  return listings.length || showSell ? (
     <div className="listing-grid">
+      {showSell && <Link className="sell-card" href="/sell">+ Sell item</Link>}
       {listings.map((item) => (
         <ListingCard key={item.id} listing={item} hideSeller={hideSeller} />
       ))}
@@ -272,38 +275,58 @@ export function ListingGrid({
     </p>
   );
 }
-export function ContactButton({ endpoint }: { endpoint: string }) {
+export function ContactDetails({ endpoint }: { endpoint: string }) {
   const { user } = useSession();
+  // Keep responses scoped to both the endpoint and the current session.
+  return user?.verified ? (
+    <LoadedContact key={`${user.id}:${endpoint}`} endpoint={endpoint} />
+  ) : (
+    <p className="caption">
+      <Link href={user ? "/verify-email" : "/login"}>Verify your university email</Link>{" "}
+      to show contact information.
+    </p>
+  );
+}
+function LoadedContact({ endpoint }: { endpoint: string }) {
   const [contact, setContact] = useState<Contact | null>(null);
-  const action = useAction();
-  if (!user?.verified)
-    return (
-      <p className="caption">
-        <Link href={user ? "/verify-email" : "/login"}>
-          Verify your university email
-        </Link>{" "}
-        to show contact information.
-      </p>
-    );
-  return (
+  const [error, setError] = useState("");
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    setError("");
+    api<Contact>(endpoint).then((value) => {
+      if (alive) setContact(value);
+    }).catch((error: Error) => {
+      if (alive) setError(error.message);
+    });
+    return () => { alive = false; };
+  }, [endpoint, revision]);
+  if (contact) return <ContactCard contact={contact} />;
+  return error ? (
     <div className="stack small-gap">
-      {contact ? (
-        <p className="contact">
-          {contact.value
-            ? `${contact.method}: ${contact.value}`
-            : "This user has not supplied contact information."}
-        </p>
-      ) : (
-        <button
-          disabled={action.busy}
-          onClick={() =>
-            action.run(async () => setContact(await api<Contact>(endpoint)))
-          }
-        >
-          Show contact
-        </button>
-      )}
-      <ErrorText>{action.error}</ErrorText>
+      <button onClick={() => setRevision((value) => value + 1)}>Retry loading contact</button>
+      <ErrorText>{error}</ErrorText>
+    </div>
+  ) : <p role="status">Loading contact…</p>;
+}
+export function ContactCard({ contact }: { contact: Contact }) {
+  const copy = useAction();
+  const [copied, setCopied] = useState(false);
+  useEffect(() => { setCopied(false); copy.setError(""); }, [contact.method, contact.value]);
+  return (
+    <div className="contact-card stack small-gap">
+      <p className="caption">{contact.method || "Contact"}</p>
+      <p className="contact-value">{contact.value || "This user has not supplied contact information."}</p>
+      {contact.value && <button type="button" disabled={copy.busy} onClick={() => {
+        setCopied(false);
+        void copy.run(async () => {
+          if (!navigator.clipboard) throw new Error("Copy is unavailable. Select and copy the contact value above.");
+          await navigator.clipboard.writeText(contact.value);
+          setCopied(true);
+        });
+      }}>Copy contact</button>}
+      <ErrorText>{copy.error}</ErrorText>
+      {copied && <p role="status">Contact copied.</p>}
     </div>
   );
 }

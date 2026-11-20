@@ -6,7 +6,7 @@ import { useSession } from "./shell";
 import { PhotoPicker } from "./photo-picker";
 import {
   Identity,
-  ContactButton,
+  ContactDetails,
   ErrorText,
   FieldErrors,
   Field,
@@ -193,7 +193,7 @@ export function WantedPost({
         <summary>View post details</summary>
         <div className="stack">
           <p className="description">{post.description}</p>
-          <ContactButton endpoint={`/forum/${post.id}/contact`} />
+          <ContactDetails endpoint={`/forum/${post.id}/contact`} />
         </div>
       </details>
       {user?.id === post.owner.id && (

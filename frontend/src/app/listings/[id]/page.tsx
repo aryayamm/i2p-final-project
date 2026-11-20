@@ -7,7 +7,7 @@ import type { Bid, Listing, Person } from "@/lib/types";
 import {
   BidConfirmation,
   SellerLine,
-  ContactButton,
+  ContactDetails,
   Countdown,
   Identity,
   ErrorText,
@@ -28,6 +28,11 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
   const { user } = useSession();
   const router = useRouter();
   const action = useAction();
+  const [actionName, setActionName] = useState("");
+  const runAction = (name: string, task: () => Promise<void>) => {
+    setActionName(name);
+    return action.run(task);
+  };
   const [feedback, setFeedback] = useState("");
   const [photo, setPhoto] = useState(0);
   const [buyer, setBuyer] = useState<Person | null>(null);
@@ -76,6 +81,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
     <div className="split">
       <div className="main-column stack">
         <Link href="/">Marketplace</Link>
+        <ErrorText>{result.error}</ErrorText>
         <div className="stack small-gap">
           <div className="row wrap">
             <StatusTag status={listing.status} />
@@ -157,7 +163,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
                           <td>{money(entry.amount)}</td>
                           {own && listing.status === "awaiting_selection" && (
                             <td>
-                              <ContactButton
+                              <ContactDetails
                                 endpoint={`/listings/${id}/bidders/${entry.bidder.id}/contact`}
                               />
                             </td>
@@ -188,7 +194,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
           close={() => setConfirmBid(false)}
           confirm={() => {
             setConfirmBid(false);
-            void action.run(async () => {
+            void runAction("bid", async () => {
               await send(`/listings/${id}/bids`, { amount: Number(bid) });
               setBid("");
               setFeedback("Your bid was placed.");
@@ -245,19 +251,30 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
                       setConfirmBid(true);
                     }}
                   >
-                    <Field label="Your bid (NT$)">
+                    <label className="field">
+                      <span>Your bid (NT$)</span>
                       <input
                         type="number"
                         min="0"
                         step="1"
                         required
                         value={bid}
-                        onChange={(e) => setBid(e.target.value)}
+                        disabled={action.busy}
+                        aria-invalid={actionName === "bid" && !!action.error}
+                        aria-describedby={actionName === "bid" && action.error ? "bid-error" : undefined}
+                        onInvalid={(event) => {
+                          event.preventDefault();
+                          setActionName("bid");
+                          action.setError(event.currentTarget.validationMessage);
+                          event.currentTarget.focus();
+                        }}
+                        onChange={(e) => { setBid(e.target.value); action.setError(""); }}
                       />
-                    </Field>
+                    </label>
                     <button className="accent" disabled={action.busy}>
                       Place bid
                     </button>
+                    <div id="bid-error"><ErrorText>{actionName === "bid" && action.error ? Object.values(action.fields).join(" ") || action.error : ""}</ErrorText></div>
                     <p className="caption">
                       Add your contact information to your Profile before
                       bidding.
@@ -277,7 +294,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
           <p className="caption">{listing.seller.university}</p>
           <Verification verified={listing.seller.verified} />
           <RatingStars rating={listing.seller.ratings.seller} />
-          <ContactButton endpoint={`/listings/${id}/contact`} />
+          <ContactDetails endpoint={`/listings/${id}/contact`} />
         </section>
         {listing.transaction_ids.length > 0 && (
           <section className="stack small-gap">
@@ -302,7 +319,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
               className="stack small-gap"
               onSubmit={(event) => {
                 event.preventDefault();
-                void action.run(async () =>
+                void runAction("lookup", async () =>
                   setBuyer(
                     await api<Person>(
                       `/buyers/${encodeURIComponent(username)}`,
@@ -316,12 +333,14 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
                   value={username}
                   onChange={(e) => {
                     setUsername(e.target.value);
+                    action.setError("");
                     setBuyer(null);
                   }}
                   required
                 />
               </Field>
               <button disabled={action.busy}>Find buyer</button>
+              <ErrorText>{actionName === "lookup" && action.error}</ErrorText>
             </form>
             {buyer && (
               <div className="stack small-gap">
@@ -333,7 +352,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
                   className="stack small-gap"
                   onSubmit={(event) => {
                     event.preventDefault();
-                    void action.run(async () => {
+                    void runAction("select", async () => {
                       const tx = await send<{ id: string }>(
                         `/listings/${id}/select-buyer`,
                         {
@@ -355,13 +374,14 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
                         step="1"
                         value={price}
                         required
-                        onChange={(e) => setPrice(e.target.value)}
+                        onChange={(e) => { setPrice(e.target.value); action.setError(""); }}
                       />
                     </Field>
                   )}
                   <button className="primary" disabled={action.busy}>
                     Select this buyer
                   </button>
+                  <ErrorText>{actionName === "select" && action.error && (Object.values(action.fields).join(" ") || action.error)}</ErrorText>
                 </form>
               </div>
             )}
@@ -384,10 +404,11 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
               {listing.status !== "closed" &&
                 (!listing.has_bids ||
                   listing.status === "awaiting_selection") && (
+                  <>
                   <button
                     disabled={action.busy}
                     onClick={() =>
-                      action.run(async () => {
+                      runAction("close", async () => {
                         await send(`/listings/${id}/close`);
                         setFeedback("Listing closed.");
                         result.reload();
@@ -396,8 +417,11 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
                   >
                     Close listing
                   </button>
+                  <ErrorText>{actionName === "close" && action.error}</ErrorText>
+                  </>
                 )}
               {!listing.has_bids && listing.transaction_ids.length === 0 && (
+                <>
                 <button
                   disabled={action.busy}
                   onClick={() => {
@@ -406,7 +430,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
                         "Delete this listing? This cannot be undone.",
                       )
                     )
-                      void action.run(async () => {
+                      void runAction("delete", async () => {
                         await send(`/listings/${id}`, undefined, "DELETE");
                         router.push(`/profile/${user!.id}`);
                       });
@@ -414,6 +438,8 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
                 >
                   Delete listing
                 </button>
+                <ErrorText>{actionName === "delete" && action.error}</ErrorText>
+                </>
               )}
             </section>
           )}
@@ -422,7 +448,6 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
             {feedback}
           </p>
         )}
-        <ErrorText>{action.error || result.error}</ErrorText>
       </aside>
     </div>
   );
