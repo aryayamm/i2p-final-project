@@ -93,3 +93,16 @@ dialog.dialog::backdrop {
   .notification-panel { right: 0; max-width: 100%; }
   .header nav a.button.sell-button { min-height: 44px; padding-inline: 8px; }
 }
+
+/* Long user-entered names and descriptions must fit their flex/grid tracks. */
+main, .notification-panel, .dialog, .profile-dropdown { overflow-wrap: anywhere; }
+:where(main, .notification-panel, .dialog) :where(div, section, article, aside, header, li, a, p, span, strong, dd, h1, h2, h3) {
+  min-width: 0;
+}
+.notification-panel, .notification-row, .seller-line, .identity { white-space: normal; }
+.listing-card h2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
