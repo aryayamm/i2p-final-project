@@ -1,8 +1,8 @@
 .header nav a.button.sell-button {
-  min-height: 38px;
+  min-height: var(--control-height);
   padding: 6px 13px;
   gap: 4px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--primary);
   color: var(--surface);
 }
@@ -43,9 +43,9 @@
   overflow: auto;
   white-space: normal;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   background: var(--surface);
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--text) 16%, transparent);
+  box-shadow: var(--shadow-panel);
 }
 .notification-panel header {
   display: flex;
@@ -75,6 +75,8 @@
 .notification-empty { display: flex; align-items: center; gap: 10px; }
 .notification-panel > p { padding: 16px; }
 dialog.dialog:modal {
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-panel);
   position: fixed;
   inset: 0;
   margin: auto;

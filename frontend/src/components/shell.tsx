@@ -25,6 +25,15 @@ const Session = createContext<{
 });
 export const useSession = () => useContext(Session);
 
+function Wordmark() {
+  return (
+    <Link className="wordmark" href="/">
+      <img src="/logo-navbar.png" alt="" />
+      <span>AgoraP2P</span>
+    </Link>
+  );
+}
+
 export function Shell({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [loading, setLoading] = useState(true);
@@ -88,10 +97,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         Skip to content
       </a>
       <header className="header">
-        <Link className="wordmark" href="/">
-          <img src="/logo-navbar.png" alt="" />
-          <span>AgoraP2P</span>
-        </Link>
+        <Wordmark />
         <form
           className="header-search"
           role="search"
@@ -110,7 +116,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             placeholder="Search listings"
             maxLength={120}
           />
-          <button type="submit" className="text-button">
+          <button type="submit" className="text-button ghost">
             Search
           </button>
         </form>
@@ -219,6 +225,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
       )}
       {user && <Welcome key={user.id} userId={user.id} />}
       <main id="content">{children}</main>
+      <footer className="site-footer">
+        <div className="site-footer-inner">
+          <Wordmark />
+          <nav aria-label="Footer navigation">
+            <Link href="/guide">How it works</Link>
+            <Link href="/">Marketplace</Link>
+            <Link href="/forum">Buyer forum</Link>
+          </nav>
+          <p>A student project for NTHU and NYCU. No payments are handled here.</p>
+        </div>
+      </footer>
     </Session.Provider>
   );
 }
