@@ -1,5 +1,5 @@
 "use client";
-import { NextStep, TransactionTracker } from "@/components/deal-guidance";
+import { TransactionTracker } from "@/components/deal-guidance";
 import Link from "next/link";
 import { use, useState } from "react";
 import { money, send, useAction, useResource } from "@/lib/api";
@@ -34,9 +34,9 @@ function TransactionContent({ id }: { id: string }) {
       </div>
     );
   const buyer = user?.id === tx.buyer.id;
-  const confirmed = buyer ? tx.buyer_confirmed : tx.seller_confirmed;
-  const ended = ["completed", "declined", "cancelled"].includes(tx.status);
-  const ownReview = tx.reviews.find((review) => review.author_id === user?.id);
+  const target = tx.next_action.target;
+  const missingContact = !tx.buyer_contact.method || !tx.buyer_contact.value;
+  const active = tx.status === "pending" || tx.status === "in_progress";
   const act = (name: string) => {
     setActionName(name);
     return action.run(async () => {
@@ -50,25 +50,107 @@ function TransactionContent({ id }: { id: string }) {
     });
   };
   return (
-    <div className="split">
-      <div className="main-column stack">
+    <div className="form-page stack transaction-page">
         <header className="row wrap">
           <h1>Transaction detail</h1>
           <StatusTag status={tx.status} />
         </header>
-        <TransactionTracker transaction={tx} />
-        <NextStep action={tx.next_action} waitingOn={tx.waiting_on} />
-        <section className="stack small-gap">
-          <h2>Item summary</h2>
-          <Link href={`/listings/${tx.listing.id}`}>{tx.listing.title}</Link>
-          <p>
-            {tx.listing.condition} · {tx.listing.category}
-          </p>
-          <p>Agreed price: {money(tx.price)}</p>
-          <p className="caption">
-            Payment and exchange happen outside AgoraP2P.
-          </p>
+        <section className="next-step stack small-gap">
+          <h2>What to do now</h2>
+          <p>{tx.next_action.message}</p>
+          <div className="deal-summary">
+            <div><Link href={`/listings/${tx.listing.id}`}>{tx.listing.title}</Link>
+              <p className="caption">{tx.listing.condition} · {tx.listing.category}</p>
+            </div>
+            <div><span className="caption">{tx.listing.kind === "auction" ? "Recorded bid" : "Agreed price"}</span>
+              <p className="price">{money(tx.price)}</p>
+            </div>
+          </div>
+          {target === "accept-deal" && (
+            <>
+              {missingContact && (
+                <div
+                  className="contact-warning stack small-gap"
+                  id="contact-warning"
+                  role="alert"
+                >
+                  <p>Add your contact method and value before accepting.</p>
+                  <Link
+                    className="button"
+                    href={`/profile/${tx.buyer.id}?next=/transactions/${tx.id}#edit-contact`}
+                  >
+                    Add contact info
+                  </Link>
+                </div>
+              )}
+              <button
+                className="primary"
+                id="accept-deal"
+                disabled={missingContact || action.busy}
+                aria-describedby={missingContact ? "contact-warning" : undefined}
+                onClick={() => act("accept")}
+              >
+                Accept transaction
+              </button>
+              <ErrorText>{actionName === "accept" && action.error}</ErrorText>
+            </>
+          )}
+          {target === "complete-deal" && <>
+            <button className="primary" id="complete-deal" disabled={action.busy} onClick={() => act("confirm")}>Mark as completed</button>
+            <ErrorText>{actionName === "confirm" && action.error}</ErrorText>
+          </>}
+          {target === "review-deal" && (
+            <form
+              id="review-deal" className="stack small-gap"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const values = Object.fromEntries(
+                  new FormData(event.currentTarget),
+                );
+                setActionName("review");
+                void action.run(async () => {
+                  await send(`/transactions/${id}/reviews`, {
+                    rating: Number(values.rating),
+                    body: values.body,
+                  });
+                  setFeedback("Your review was saved.");
+                  result.reload();
+                });
+              }}
+            >
+              <Field label={`Rate the ${buyer ? "seller" : "buyer"}`}>
+                <select name="rating" required defaultValue="">
+                  <option value="" disabled>
+                    Select 1–5 stars
+                  </option>
+                  {[1, 2, 3, 4, 5].map((value) => (
+                    <option key={value} value={value}>
+                      {value} {value === 1 ? "star" : "stars"}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Written review (optional)">
+                <textarea name="body" maxLength={2000} />
+              </Field>
+              <button className="primary" disabled={action.busy}>
+                Leave review
+              </button>
+              <ErrorText>{actionName === "review" && (Object.values(action.fields).join(" ") || action.error)}</ErrorText>
+            </form>
+          )}
+          <div className="row wrap deal-tools">
+            {target === "accept-deal" && <button className="ghost" disabled={action.busy}
+              onClick={() => { if (window.confirm("Decline this transaction?")) void act("decline"); }}>Decline transaction</button>}
+            {active && <button className="ghost" disabled={action.busy}
+              onClick={() => { if (window.confirm("Cancel this transaction and make the listing available again?")) void act("cancel"); }}>Cancel transaction</button>}
+            <button className="ghost" disabled={result.loading} onClick={result.reload}>Refresh transaction</button>
+          </div>
+          <ErrorText>{["cancel", "decline"].includes(actionName) && action.error}</ErrorText>
+          {feedback && <p className="success" role="status">{feedback}</p>}
+          <ErrorText>{result.error}</ErrorText>
         </section>
+        <TransactionTracker transaction={tx} />
         <section>
           <h2>Participants</h2>
           <dl className="details">
@@ -120,124 +202,7 @@ function TransactionContent({ id }: { id: string }) {
               Declined and cancelled transactions cannot be reviewed.
             </p>
           )}
-          {tx.status === "completed" && !ownReview && (
-            <form
-              id="review-deal" className="stack mt-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-                const values = Object.fromEntries(
-                  new FormData(event.currentTarget),
-                );
-                setActionName("review");
-                void action.run(async () => {
-                  await send(`/transactions/${id}/reviews`, {
-                    rating: Number(values.rating),
-                    body: values.body,
-                  });
-                  setFeedback("Your review was saved.");
-                  result.reload();
-                });
-              }}
-            >
-              <Field label={`Rate the ${buyer ? "seller" : "buyer"}`}>
-                <select name="rating" required defaultValue="">
-                  <option value="" disabled>
-                    Select 1–5 stars
-                  </option>
-                  {[1, 2, 3, 4, 5].map((value) => (
-                    <option key={value} value={value}>
-                      {value} {value === 1 ? "star" : "stars"}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Written review (optional)">
-                <textarea name="body" maxLength={2000} />
-              </Field>
-              <button className="primary" disabled={action.busy}>
-                Submit review
-              </button>
-              <ErrorText>{actionName === "review" && (Object.values(action.fields).join(" ") || action.error)}</ErrorText>
-            </form>
-          )}
         </section>
-      </div>
-      <aside className="side-column stack">
-        <h2>Transaction actions</h2>
-        {tx.status === "pending" &&
-          (buyer ? (
-            <>
-              <p>Review the item and agreed price before accepting.</p>
-              <p className="caption">
-                Add contact information to your Profile before acceptance.
-              </p>
-              <button
-                className="primary"
-                disabled={action.busy}
-                id="accept-deal" onClick={() => act("accept")}
-              >
-                Accept transaction
-              </button>
-              <ErrorText>{actionName === "accept" && action.error}</ErrorText>
-              <button disabled={action.busy} onClick={() => act("decline")}>
-                Decline transaction
-              </button>
-              <ErrorText>{actionName === "decline" && action.error}</ErrorText>
-            </>
-          ) : (
-            <p>Waiting for the selected buyer to accept.</p>
-          ))}
-        {tx.status === "in_progress" &&
-          (confirmed ? (
-            <p>You confirmed completion. Waiting for the other participant.</p>
-          ) : (
-            <>
-              <p>Confirm only after payment and item exchange are complete.</p>
-              <button
-                className="primary"
-                disabled={action.busy}
-                id="complete-deal" onClick={() => act("confirm")}
-              >
-                Mark as completed
-              </button>
-              <ErrorText>{actionName === "confirm" && action.error}</ErrorText>
-            </>
-          ))}
-        {!ended && (
-          <>
-          <button
-            disabled={action.busy}
-            onClick={() => {
-              if (
-                window.confirm(
-                  "Cancel this transaction and make the listing available again?",
-                )
-              )
-                void act("cancel");
-            }}
-          >
-            Cancel transaction
-          </button>
-              <ErrorText>{actionName === "cancel" && action.error}</ErrorText>
-          </>
-        )}
-        {ended && (
-          <p>
-            {tx.status === "completed"
-              ? "Both participants confirmed the exchange."
-              : "This transaction ended without a completed exchange."}
-          </p>
-        )}
-        <button onClick={result.reload} disabled={result.loading}>
-          Refresh transaction
-        </button>
-        {feedback && (
-          <p className="success" role="status">
-            {feedback}
-          </p>
-        )}
-        <ErrorText>{result.error}</ErrorText>
-      </aside>
     </div>
   );
 }

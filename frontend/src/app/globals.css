@@ -1251,6 +1251,19 @@ summary {
 .profile-header { border-radius: var(--radius-card); border-top: 4px solid var(--primary); }
 .profile-tabs [aria-selected="true"] { box-shadow: inset 0 -2px var(--primary); }
 .deal-row .button, .next-step .button { align-self: flex-start; }
+.deal-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+  border-block: 1px solid var(--control-border);
+}
+.transaction-page .next-step button.primary { align-self: flex-start; }
+.transaction-page .deal-tools button { font-size: var(--type-caption); padding-inline: var(--space-2); min-height: var(--control-height); }
+.transaction-page .contact-warning { background: var(--surface); color: var(--warning-text); padding: var(--space-3); border-inline-start: 3px solid currentColor; }
+#edit-contact { scroll-margin-top: var(--mobile-header-height, 64px); }
 .deals-page .count-badge { font: 600 var(--type-caption)/1.6 Inter, system-ui, sans-serif; vertical-align: middle; padding-inline: var(--space-2); }
 .deals-page .empty { padding: var(--space-4); }
 .main-column > a, .guide-content section > a, .identity, .seller-line, .review > a {

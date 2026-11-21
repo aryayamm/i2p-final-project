@@ -2,7 +2,7 @@
 import { Check } from "lucide-react";
 import { useState } from "react";
 import { useAction, taipei } from "@/lib/api";
-import type { NextAction, Transaction } from "@/lib/types";
+import type { Transaction } from "@/lib/types";
 import { ErrorText } from "./ui";
 
 export function CopyUsername({ value }: { value: string }) {
@@ -21,15 +21,6 @@ export function CopyUsername({ value }: { value: string }) {
     <ErrorText>{action.error}</ErrorText>
     {copied && <p role="status">Username copied.</p>}
   </div>;
-}
-
-export function NextStep({ action, waitingOn }: { action: NextAction; waitingOn: string | null }) {
-  return <section className="next-step stack small-gap" aria-label="What to do now">
-    <h2>What to do now</h2>
-    <p>{action.message}</p>
-    {waitingOn && <p className="caption">Waiting on @{waitingOn}</p>}
-    {action.button && action.target && <a className="button primary" href={`#${action.target}`}>{action.button}</a>}
-  </section>;
 }
 
 export function TransactionTracker({ transaction }: { transaction: Transaction }) {

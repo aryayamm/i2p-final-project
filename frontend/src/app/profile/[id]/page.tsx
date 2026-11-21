@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { use, useEffect, useState } from "react";
+import { Suspense, use, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { money, send, useAction, useResource } from "@/lib/api";
 import type { Photo, Profile } from "@/lib/types";
 import { useSession } from "@/components/shell";
@@ -107,6 +108,8 @@ function EditProfile({
           <div className="form-grid">
             <Field label="Contact method">
               <input
+                id="edit-contact"
+                autoFocus={typeof window !== "undefined" && window.location.hash === "#edit-contact"}
                 name="contact_method"
                 required
                 maxLength={40}
@@ -137,16 +140,18 @@ function EditProfile({
   );
 }
 
-export default function Page({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = use(params);
+function ProfileContent({ id }: { id: string }) {
   const result = useResource<Profile>(`/profile/${id}`);
   const session = useSession();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const next = searchParams.get("next");
   const [tab, setTab] = useState("Listings");
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(false);
   useEffect(() => {
     setTab("Listings");
-    setEditing(false);
+    setEditing(window.location.hash === "#edit-contact");
     setSaved(false);
   }, [id]);
   const profile = result.data;
@@ -222,6 +227,9 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
             await session.refresh();
             result.reload();
             setSaved(true);
+            if (next && next.startsWith("/") && !next.startsWith("//")) {
+              router.push(next);
+            }
           }}
         />
       )}
@@ -352,5 +360,22 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
       </div>
       <ErrorText>{result.error}</ErrorText>
     </div>
+  );
+}
+
+export default function Page({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  return (
+    <Suspense
+      fallback={
+        <div className="content">
+          <p className="loading" role="status">
+            Loading profile…
+          </p>
+        </div>
+      }
+    >
+      <ProfileContent id={id} />
+    </Suspense>
   );
 }
