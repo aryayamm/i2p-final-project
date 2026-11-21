@@ -122,8 +122,10 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
           )}
         </div>
         <section>
-          <h2>Item details</h2>
-          <p className="description">{listing.description}</p>
+          <div className="stack small-gap">
+            <h2>Item details</h2>
+            <p className="description">{listing.description}</p>
+          </div>
           <dl className="details mt-6">
             <dt>Condition</dt>
             <dd>{listing.condition}</dd>

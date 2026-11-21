@@ -1117,3 +1117,29 @@ summary {
 @media (max-width: 800px) { .header nav a.sell-button { padding: 8px; } .header nav a, .header nav button { padding: 6px; font-size: 11px; } .actions-dropdown { right: -60px; } .profile-menu button { gap: 3px; } }
 
 @media (max-width: 800px) { .profile-label { display: none; } }
+
+.profile-contact {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.profile-contact-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.profile-contact-grid {
+  display: grid;
+  gap: 16px;
+  margin-top: 8px;
+}
+.profile-contact input[readonly] {
+  background: var(--primary-tint);
+  color: var(--text);
+}
+.profile-contact .caption { margin-top: 8px; }
+@media (min-width: 640px) {
+  .profile-contact-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+}

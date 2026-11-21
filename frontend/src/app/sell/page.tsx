@@ -55,11 +55,13 @@ function Editor({ listing }: { listing?: Listing }) {
   return (
     <FieldErrors.Provider value={action.fields}>
     <div className="form-page stack">
-      <h1>{listing ? "Edit listing" : "Sell item"}</h1>
-      <p className="caption">
-        Use item details only in the title and description. Contact information
-        and pickup notes have separate fields.
-      </p>
+      <header className="stack small-gap">
+        <h1>{listing ? "Edit listing" : "Sell item"}</h1>
+        <p className="caption">
+          Use item details only in the title and description. Contact information
+          and pickup notes have separate fields.
+        </p>
+      </header>
       <ErrorText>{config.error}</ErrorText>
       <form
         ref={form}
@@ -138,8 +140,8 @@ function Editor({ listing }: { listing?: Listing }) {
               ))}
             </select>
           </Field>
-          <ProfileContactFields post={listing} />
         </div>
+        <ProfileContactFields post={listing} />
         <Field label="Pickup note">
           <input
             name="pickup_note"

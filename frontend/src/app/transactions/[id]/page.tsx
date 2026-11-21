@@ -52,8 +52,10 @@ function TransactionContent({ id }: { id: string }) {
   return (
     <div className="split">
       <div className="main-column stack">
-        <h1>Transaction detail</h1>
-        <StatusTag status={tx.status} />
+        <header className="row wrap">
+          <h1>Transaction detail</h1>
+          <StatusTag status={tx.status} />
+        </header>
         <TransactionTracker transaction={tx} />
         <NextStep action={tx.next_action} waitingOn={tx.waiting_on} />
         <section className="stack small-gap">
