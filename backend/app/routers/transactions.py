@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select, func
+from sqlalchemy import update, select, func
 from app.core.db import get_db, database_now
 from app.core.security import verified_user
-from app.models.entities import User, Listing, Bid, Transaction, Review
+from app.models.entities import PurchaseRequest, User, Listing, Bid, Transaction, Review
 from app.schemas.inputs import Selection, TransactionAction, ReviewInput
 from app.services.market import require_record, require_owner, user_public, listing_public
 from app.services.deals import transaction_guidance, deal_summary
@@ -36,7 +36,19 @@ def select_buyer(listing_id: str, data: Selection, user=Depends(verified_user), 
     require_owner(listing, user)
     if listing.status != "available":
         raise HTTPException(409, "This listing is already reserved, in progress, sold, or closed.")
-    buyer = db.scalar(select(User).where(User.username == data.username, User.verified.is_(True)))
+    if bool(data.username) == bool(data.request_id):
+        raise HTTPException(422, "Select by either request ID or exact username.")
+    pending = select(PurchaseRequest).filter_by(listing_id=listing.id, status="pending")
+    request = None
+    if data.request_id:
+        request = db.scalar(pending.where(PurchaseRequest.id == data.request_id))
+        if not request or listing.kind != "negotiable":
+            raise HTTPException(404, "Pending request not found.")
+        buyer = db.scalar(select(User).where(User.id == request.buyer_id, User.verified.is_(True)))
+    else:
+        buyer = db.scalar(select(User).where(User.username == data.username, User.verified.is_(True)))
+        if buyer and listing.kind == "negotiable":
+            request = db.scalar(pending.where(PurchaseRequest.buyer_id == buyer.id))
     if not buyer:
         raise HTTPException(404, "No verified buyer has that exact public username.")
     if buyer.id == user.id:
@@ -52,6 +64,8 @@ def select_buyer(listing_id: str, data: Selection, user=Depends(verified_user), 
             raise HTTPException(422, "Enter the agreed price in whole NT$.")
         price = data.price
     transaction = Transaction(listing_id=listing.id, seller_id=user.id, buyer_id=buyer.id, price=price)
+    if request:
+        request.status = "selected"
     listing.status = "reserved"
     db.add(transaction)
     db.flush()
@@ -82,7 +96,7 @@ def detail(transaction_id: str, user=Depends(verified_user), db=Depends(get_db))
     reviews = db.scalars(select(Review).where(Review.transaction_id == transaction.id)).all()
     other = buyer if user.id == seller.id else seller
     guidance = transaction_guidance(transaction, user.id, other.username,
-                                   any(review.author_id == user.id for review in reviews))
+                                   any(review.author_id == user.id for review in reviews), listing.kind)
     return {"id": transaction.id, "status": transaction.status, "price": transaction.price,
             **{key: value for key, value in guidance.items() if key != "action_type"},
             "seller_confirmed": transaction.seller_confirmed, "buyer_confirmed": transaction.buyer_confirmed,
@@ -119,6 +133,13 @@ def action(transaction_id: str, data: TransactionAction, user=Depends(verified_u
         setattr(transaction, field, True)
         if transaction.buyer_confirmed and transaction.seller_confirmed:
             transaction.status, listing.status = "completed", "sold"
+    if listing.kind == "negotiable":
+        requests = update(PurchaseRequest).where(PurchaseRequest.listing_id == listing.id)
+        if listing.status == "available":
+            db.execute(requests.where(PurchaseRequest.buyer_id == transaction.buyer_id,
+                                      PurchaseRequest.status == "selected").values(status="withdrawn"))
+        elif listing.status == "sold":
+            db.execute(requests.where(PurchaseRequest.status == "pending").values(status="closed"))
     return {"message": "Transaction updated.", "status": transaction.status}
 
 

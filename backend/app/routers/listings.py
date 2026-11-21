@@ -1,9 +1,9 @@
 from typing import Optional, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select, func, or_
+from sqlalchemy import update, select, func, or_
 from app.core.db import get_db, database_now
-from app.core.security import optional_user, verified_user
-from app.models.entities import Listing, User, Bid, Image, Transaction, Estimate
+from app.core.security import limit, optional_user, verified_user
+from app.models.entities import PurchaseRequest, Listing, User, Bid, Image, Transaction, Estimate
 from app.schemas.inputs import ListingInput, BidInput, Category
 from app.services.market import (require_record, require_owner, listing_public, bid_max,
                                  listing_status, assert_editable, validate_images, user_public, prime_public_users)
@@ -91,6 +91,9 @@ def edit(listing_id: str, data: ListingInput, user=Depends(verified_user), db=De
     listing = require_record(db, Listing, listing_id, lock=True)
     require_owner(listing, user)
     assert_editable(db, listing)
+    if listing.kind == "negotiable" and data.kind == "auction":
+        db.execute(update(PurchaseRequest).where(PurchaseRequest.listing_id == listing.id,
+                   PurchaseRequest.status == "pending").values(status="closed"))
     apply_listing(db, listing, data, user)
     return listing_public(db, listing, user)
 
@@ -112,6 +115,7 @@ def close(listing_id: str, user=Depends(verified_user), db=Depends(get_db)):
         raise HTTPException(409, "Only available listings can be closed.")
     if listing.kind == "auction" and bid_max(db, listing.id) is not None and listing.ends_at > database_now(db):
         raise HTTPException(409, "An auction with bids cannot close before its deadline.")
+    db.execute(update(PurchaseRequest).where(PurchaseRequest.listing_id == listing.id, PurchaseRequest.status == "pending").values(status="closed"))
     listing.status = "closed"
     return {"message": "Listing closed."}
 
@@ -182,3 +186,71 @@ def place_bid(listing_id: str, data: BidInput, user=Depends(verified_user), db=D
     db.add(bid)
     db.flush()
     return {"id": bid.id, "amount": bid.amount}
+
+
+def request_state(record):
+    return {"id": record.id, "status": record.status, "created_at": record.created_at,
+            "updated_at": record.updated_at}
+
+
+def available_request_listing(db, listing_id, user):
+    listing = require_record(db, Listing, listing_id, lock=True)
+    if listing.seller_id == user.id:
+        raise HTTPException(403, "You cannot request your own listing.")
+    if listing.kind != "negotiable" or listing.status != "available":
+        raise HTTPException(409, "Only available negotiable listings accept requests.")
+    return listing
+
+
+@router.post("/{listing_id}/requests", status_code=201)
+def request_to_buy(listing_id: str, user=Depends(verified_user), db=Depends(get_db)):
+    limit(db, "buy_request", user.id, 20)
+    available_request_listing(db, listing_id, user)
+    if not user.contact_method or not user.contact_value:
+        raise HTTPException(400, {"message": "Add a contact method and value to your profile.",
+                                  "requires_profile_contact": True})
+    queue = select(PurchaseRequest).where(PurchaseRequest.listing_id == listing_id)
+    record = db.scalar(queue.where(PurchaseRequest.buyer_id == user.id))
+    if record and record.status in ("selected", "pending"):
+        raise HTTPException(409, "You already requested this listing.")
+    if db.scalar(select(func.count()).select_from(queue.where(PurchaseRequest.status == "pending").subquery())) >= 50:
+        raise HTTPException(409, "This listing already has 50 pending requests.")
+    if record is None:
+        record = PurchaseRequest(listing_id=listing_id, buyer_id=user.id)
+        db.add(record)
+    record.status = "pending"
+    db.flush()
+    return request_state(record)
+
+
+@router.delete("/{listing_id}/requests/me")
+def withdraw_request(listing_id: str, user=Depends(verified_user), db=Depends(get_db)):
+    available_request_listing(db, listing_id, user)
+    record = db.scalar(select(PurchaseRequest).filter_by(listing_id=listing_id, buyer_id=user.id, status="pending"))
+    if not record:
+        raise HTTPException(404, "No pending request to withdraw.")
+    record.status = "withdrawn"
+    db.flush()
+    return request_state(record)
+
+
+@router.get("/{listing_id}/requests/me")
+def my_request(listing_id: str, user=Depends(verified_user), db=Depends(get_db)):
+    require_record(db, Listing, listing_id)
+    record = db.scalar(select(PurchaseRequest).filter_by(listing_id=listing_id, buyer_id=user.id))
+    if not record:
+        raise HTTPException(404, "You have no request for this listing.")
+    return request_state(record)
+
+
+@router.get("/{listing_id}/requests")
+def purchase_queue(listing_id: str, q: str = Query("", max_length=120), user=Depends(verified_user), db=Depends(get_db)):
+    require_owner(require_record(db, Listing, listing_id), user)
+    query = select(PurchaseRequest, User).join(User, User.id == PurchaseRequest.buyer_id).where(
+        PurchaseRequest.listing_id == listing_id, PurchaseRequest.status == "pending")
+    if q:
+        query = query.where(or_(User.username.icontains(q, autoescape=True), User.display_name.icontains(q, autoescape=True)))
+    rows = db.execute(query.order_by(PurchaseRequest.updated_at, PurchaseRequest.id)).all()
+    prime_public_users(db, [buyer.id for _, buyer in rows])
+    return [{"buyer": user_public(db, buyer), **request_state(record),
+             "contact_method": buyer.contact_method, "contact_value": buyer.contact_value} for record, buyer in rows]

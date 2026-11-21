@@ -1,11 +1,11 @@
 """Deal guidance and inboxes derived from existing transaction/listing state."""
-from sqlalchemy import select, or_
+from sqlalchemy import select, or_, func
 from app.core.db import database_now
-from app.models.entities import Transaction, Listing, Bid, Review
+from app.models.entities import Transaction, Listing, Bid, Review, PurchaseRequest
 from app.services.market import user_public, prime_public_users
 
 
-def transaction_guidance(transaction, viewer_id, other_username, reviewed):
+def transaction_guidance(transaction, viewer_id, other_username, reviewed, kind):
     buyer = transaction.buyer_id == viewer_id
     confirmed = transaction.buyer_confirmed if buyer else transaction.seller_confirmed
     waiting_on = None
@@ -35,6 +35,8 @@ def transaction_guidance(transaction, viewer_id, other_username, reviewed):
         step = None
         message = f"This deal was {transaction.status}. No further action is needed."
     labels = ["Contact seller", "Seller selects buyer", "Buyer accepts", "Both mark completed", "Review"]
+    if kind == "negotiable":
+        labels[:2] = ["Request to buy", "Seller picks a buyer"]
     timeline = []
     for index, label in enumerate(labels):
         # A transaction is only created when a seller selects a buyer. Contact
@@ -67,8 +69,8 @@ def deal_summary(db, user):
     actions = []
     for tx in records:
         other = user_public(db, tx.buyer_id if tx.seller_id == user.id else tx.seller_id)
-        guidance = transaction_guidance(tx, user.id, other["username"], tx.id in reviewed)
         listing = listings[tx.listing_id]
+        guidance = transaction_guidance(tx, user.id, other["username"], tx.id in reviewed, listing.kind)
         row = {"id": tx.id, "transaction_id": tx.id, "title": listing.title,
                "link": f"/transactions/{tx.id}", "price": tx.price, "status": tx.status,
                "other_party": other, "current_step": guidance["current_step"],
@@ -91,4 +93,26 @@ def deal_summary(db, user):
             "other_party": None, "current_step": "Seller selects buyer",
             "next_action": {"message": "Bidding ended. Select a bidder at their recorded bid price.",
                             "button": "Select buyer", "target": None}, "waiting_on": None})
+    queues = db.execute(select(Listing, func.count(PurchaseRequest.id)).join(PurchaseRequest)
+        .where(Listing.seller_id == user.id, Listing.status == "available", Listing.kind == "negotiable",
+               PurchaseRequest.status == "pending").group_by(Listing.id).order_by(Listing.id))
+    for listing, count in queues:
+        message = f"{count} {'person wants' if count == 1 else 'people want'} to buy {listing.title}: pick a buyer"
+        link = f"/listings/{listing.id}"
+        actions.append({"type": "select_buyer", "title": message, "link": link, "transaction_id": None})
+        groups["action_needed"].append({"id": listing.id, "transaction_id": None, "title": listing.title,
+            "link": link, "price": listing.price, "status": "available", "other_party": None,
+            "current_step": "Seller picks a buyer", "waiting_on": None,
+            "next_action": {"message": message, "button": "Pick a buyer", "target": None}})
+    pending = db.execute(select(PurchaseRequest, Listing).join(Listing).where(
+        PurchaseRequest.buyer_id == user.id, PurchaseRequest.status == "pending")
+        .order_by(PurchaseRequest.updated_at.desc())).all()
+    prime_public_users(db, [listing.seller_id for _, listing in pending])
+    for request, listing in pending:
+        seller = user_public(db, listing.seller_id)
+        groups["in_progress"].append({"id": request.id, "transaction_id": None, "title": listing.title,
+            "link": f"/listings/{listing.id}", "price": listing.price, "status": "pending",
+            "other_party": seller, "current_step": "Request sent", "waiting_on": seller["username"],
+            "next_action": {"message": "Request sent. Waiting for the seller to pick a buyer.",
+                            "button": None, "target": None}})
     return groups, actions

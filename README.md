@@ -72,6 +72,8 @@ For this workspace's installed Homebrew tools, add `/opt/homebrew/opt/node@22/bi
 
 ## Assumptions
 
+- For negotiable listings, a buyer can request to buy and share their saved profile contact with the seller. A declined or cancelled deal withdraws the selected buyer’s request. They can request again using the same row. Other pending requests remain in place until the listing is sold or closed.
+
 - Use `/forum/new` to create a wanted post. New wanted posts redirect to `/forum?post=<id>` with the matching feed entry expanded.
 - Campus remains derived from the account email. Bio is the only new editable text field (500 characters; Unicode text is allowed, invisible control characters are rejected). Contact handle reuses the existing private contact value.
 - Avatars and wanted reference pictures reuse the verified-user Cloudinary upload pipeline. Each image can belong to one listing, wanted post, or avatar at a time. Removing/replacing it detaches it; unused uploads can be permanently deleted through the sell form's existing library.

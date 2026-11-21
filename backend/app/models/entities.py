@@ -90,6 +90,21 @@ class Listing(Base):
     )
 
 
+class PurchaseRequest(Base):
+    __tablename__ = "purchase_requests"
+    id = Column(String(36), primary_key=True, default=uid)
+    listing_id = Column(ForeignKey("listings.id", ondelete="CASCADE"), nullable=False)
+    buyer_id = Column(ForeignKey("users.id"), nullable=False, index=True)
+    status = Column(String(12), nullable=False, default="pending")
+    created_at = Column(DateTime(timezone=True), nullable=False, default=now)
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=now, onupdate=now)
+    __table_args__ = (
+        UniqueConstraint("listing_id", "buyer_id", name="uq_purchase_request_buyer"),
+        Index("ix_purchase_requests_queue", "listing_id", "status", "created_at"),
+        CheckConstraint("status IN ('pending','withdrawn','selected','closed')"),
+    )
+
+
 class Image(Base):
     __tablename__ = "images"
     id = Column(String(36), primary_key=True, default=uid)

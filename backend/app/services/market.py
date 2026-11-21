@@ -2,7 +2,7 @@ from app.services.estimates import item_fingerprint
 from fastapi import HTTPException
 from sqlalchemy import select, func
 from app.core.db import database_now
-from app.models.entities import User, Listing, Bid, Image, Review, Transaction, Estimate
+from app.models.entities import User, Listing, Bid, Image, Review, Transaction, Estimate, PurchaseRequest
 
 
 def require_record(db, model, identifier, lock=False):
@@ -96,6 +96,28 @@ def listing_public(db, listing, user=None):
                    if listing.kind == "auction" else " Agree on the price and pickup together."),
             "copy_value": None if own else user.username,
         }
+        if listing.kind == "negotiable":
+            message = "Review the requests and pick a buyer." if own else "Press Request to buy."
+            waiting_on = None
+            request_status = None
+            if not own:
+                request_status = db.scalar(select(PurchaseRequest.status).filter_by(
+                    listing_id=listing.id, buyer_id=user.id))
+                if request_status == "pending":
+                    message = "Request sent. Waiting for the seller to pick a buyer."
+                    waiting_on = output["seller"]["username"]
+                elif listing.status != "available":
+                    message = "This listing is no longer available for new requests."
+                elif not user.verified:
+                    message = "Verify your university email to request this item."
+            elif listing.status != "available":
+                message = "This listing is no longer available for new requests."
+            output["deal_guidance"].update(message=message, copy_value=None, waiting_on=waiting_on)
+            output["requires_profile_contact"] = not own and not (user.contact_method and user.contact_value)
+            eligible = user.verified and not own and listing.status == "available"
+            output["can_request"] = eligible and request_status != "pending" and not output["requires_profile_contact"]
+            output["can_withdraw"] = eligible and request_status == "pending"
+            output["request_status"] = request_status
         output["transaction_ids"] = list(db.scalars(select(Transaction.id).where(
             Transaction.listing_id == listing.id,
             (Transaction.buyer_id == user.id) | (Transaction.seller_id == user.id))

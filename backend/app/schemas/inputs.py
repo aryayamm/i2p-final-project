@@ -99,7 +99,8 @@ class BidInput(Input):
 
 
 class Selection(Input):
-    username: str = Field(min_length=3, max_length=30)
+    request_id: Optional[str] = Field(default=None, min_length=1, max_length=36)
+    username: Optional[str] = Field(default=None, min_length=3, max_length=30)
     price: Optional[int] = Field(default=None, ge=0, le=100000000, strict=True)
 
 
