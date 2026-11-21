@@ -1,0 +1,125 @@
+.landing {
+  max-width: 1280px;
+  margin-inline: auto;
+  padding: clamp(24px, 4vw, 56px) clamp(16px, 4vw, 56px);
+  display: grid;
+  gap: clamp(32px, 5vw, 72px);
+}
+.landing h2 {
+  margin: 0;
+  font: 600 clamp(1.65rem, 2.8vw, 2.5rem)/1.12 var(--font-display);
+  letter-spacing: -.035em;
+}
+.landing h3 { font-weight: 600; }
+.landing .button { border-radius: var(--radius-pill); }
+.landing-hero {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: clamp(20px, 4vw, 56px);
+}
+.hero-copy { max-width: 33rem; }
+.hero-copy h1 {
+  font-size: clamp(3rem, 6.4vw, 5.25rem);
+  line-height: .98;
+  text-wrap: balance;
+}
+.hero-copy h1 em { display: block; color: var(--primary); }
+.hero-copy p {
+  margin-block: var(--space-6);
+  max-width: 47ch;
+  color: var(--muted-text);
+  font-size: clamp(1rem, 1.3vw, 1.125rem);
+}
+.landing-actions, .landing-section-head, .landing-empty, .landing-final {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.landing .button.secondary { border-color: var(--control-border); }
+.landing .button.secondary:hover { background: var(--primary-tint); }
+.campus-illustration {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius-card) clamp(48px, 7vw, 96px) var(--radius-card) var(--radius-card);
+}
+.landing-section, .landing-steps, .landing-trust { display: grid; gap: var(--space-6); }
+.landing-steps {
+  padding-block: var(--space-6);
+  border-block: 1px solid var(--control-border);
+}
+.landing-steps ol, .landing-trust > div, .landing-strip, .landing-skeletons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+.landing-steps ol { list-style: decimal; padding-inline-start: 2em; }
+.landing-steps li { padding-inline-end: var(--space-4); }
+.landing-steps li::marker { font: italic 1.3rem var(--font-display); color: var(--primary); }
+.landing-steps p, .landing-trust p { margin-top: var(--space-1); color: var(--muted-text); }
+.landing-section-head, .landing-final { justify-content: space-between; }
+.landing-section-head > a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  font-weight: 600;
+}
+.category-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.category-tiles a, .wanted-preview {
+  background: var(--surface);
+  color: var(--primary-dark);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  text-decoration: none;
+}
+.category-tiles a {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+.category-tiles svg { flex: none; }
+.category-tiles a:hover, .wanted-preview:hover { border-color: var(--primary); background: var(--primary-tint); }
+.landing-strip .listing-copy h2 { font: 600 var(--type-section)/1.25 Inter, system-ui, sans-serif; letter-spacing: normal; }
+.landing-strip .listing-copy h2 a { display: block; min-height: var(--control-height); }
+.wanted-preview {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-top: 3px solid var(--accent);
+  box-shadow: var(--shadow-card);
+}
+.wanted-preview h3 { font-size: var(--type-section); line-height: 1.25; }
+.wanted-preview svg { justify-self: end; }
+.landing-empty {
+  padding: var(--space-6);
+  justify-content: space-between;
+  background: var(--surface);
+  border: 1px dashed var(--control-border);
+  border-radius: var(--radius-card);
+}
+.landing-skeletons .skeleton { width: 100%; height: 7rem; }
+.landing-trust { padding: clamp(20px, 3vw, 40px); background: var(--primary-tint); border-radius: var(--radius-card); }
+.landing-trust svg { margin-bottom: var(--space-3); color: var(--primary-dark); }
+.landing-trust p { color: var(--text); }
+.landing-final { padding-block-end: var(--space-4); }
+@media (max-width: 800px) {
+  .landing-hero { grid-template-columns: minmax(0, 1fr); }
+  .campus-illustration { max-width: 560px; justify-self: center; }
+  .category-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .landing-section, .landing-steps, .landing-trust { gap: var(--space-4); }
+  .landing-steps ol, .landing-strip, .landing-trust > div { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+  .hero-copy p { margin-block: var(--space-4); }
+  .category-tiles a { gap: var(--space-2); }
+  .landing-skeletons { gap: var(--space-2); }
+}

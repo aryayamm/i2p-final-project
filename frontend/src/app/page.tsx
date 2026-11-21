@@ -1,175 +1,50 @@
-"use client";
-import { Suspense, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { Filter } from "lucide-react";
-import { useResource } from "@/lib/api";
-import type { Config, Listing, PageResult } from "@/lib/types";
-import { Field, ErrorText, ListingGrid, Pagination } from "@/components/ui";
+import Link from "next/link";
+import { ArrowRight, BadgeCheck, ContactRound, Wallet } from "lucide-react";
+import { SellLink } from "@/components/sell-link";
+import { CampusIllustration } from "@/components/campus-illustration";
+import { CategoryTiles, FreshListings, WantedStrip } from "@/components/landing-feeds";
+import "./landing.css";
 
-function Marketplace() {
-  const params = useSearchParams();
-  const router = useRouter();
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const result = useResource<PageResult<Listing>>(
-    `/listings?${params.toString()}`,
-  );
-  const config = useResource<Config>("/config");
-  function change(key: string, value: string) {
-    const next = new URLSearchParams(params.toString());
-    next.set(key, value);
-    if (key !== "page") next.delete("page");
-    router.push(`/?${next.toString()}`);
-  }
+export default function Home() {
   return (
-    <div className="market-layout">
-      <aside
-        className={`filters ${filtersOpen ? "is-open" : ""}`}
-        aria-label="Listing filters"
-      >
-        <div className="toolbar">
-          <h2>Filters</h2>
-          <button className="mobile-only" onClick={() => setFiltersOpen(false)}>
-            Close filters
-          </button>
-        </div>
-        <form
-          key={params.toString()}
-          onSubmit={(event) => {
-            event.preventDefault();
-            const data = new FormData(event.currentTarget);
-            const next = new URLSearchParams();
-            data.forEach((value, key) => {
-              if (value) next.set(key, String(value));
-            });
-            if (params.get("q")) next.set("q", params.get("q")!);
-            if (params.get("sort")) next.set("sort", params.get("sort")!);
-            router.push(`/?${next.toString()}`);
-            setFiltersOpen(false);
-          }}
-        >
-          <p className="caption">
-            {result.data
-              ? `${result.data.total} listings found`
-              : "Loading result count…"}
-          </p>
-          <Field label="Category">
-            <select name="category" defaultValue={params.get("category") || ""}>
-              <option value="">All categories</option>
-              {config.data?.categories.map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Condition">
-            <select
-              name="condition"
-              defaultValue={params.get("condition") || ""}
-            >
-              <option value="">All conditions</option>
-              {config.data?.conditions.map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
-          </Field>
-          <Field label="University">
-            <select
-              name="university"
-              defaultValue={params.get("university") || ""}
-            >
-              <option value="">Both universities</option>
-              <option>NTHU</option>
-              <option>NYCU</option>
-            </select>
-          </Field>
-          <Field label="Minimum price (NT$)">
-            <input
-              name="minimum"
-              type="number"
-              min="0"
-              step="1"
-              defaultValue={params.get("minimum") || ""}
-            />
-          </Field>
-          <Field label="Maximum price (NT$)">
-            <input
-              name="maximum"
-              type="number"
-              min="0"
-              step="1"
-              defaultValue={params.get("maximum") || ""}
-            />
-          </Field>
-          <p className="caption">
-            Auction filters use the highest bid, or the starting price when
-            there are no bids.
-          </p>
-          <button className="primary">Apply filters</button>
-          <button
-            type="button"
-            onClick={() => {
-              router.push("/");
-              setFiltersOpen(false);
-            }}
-          >
-            Clear filters
-          </button>
-        </form>
-      </aside>
-      <div className="content">
-        <div className="toolbar">
-          <div>
-            <h1>Listings</h1>
-            <p className="caption">
-              NTHU and NYCU · Arrange payment and pickup externally
-            </p>
-          </div>
-          <div className="row">
-            <button
-              className="mobile-only"
-              onClick={() => setFiltersOpen(true)}
-            >
-              <Filter size={16} strokeWidth={1.5} />
-              Filters
-            </button>
-            <select
-              aria-label="Sort listings"
-              value={params.get("sort") || "newest"}
-              onChange={(e) => change("sort", e.target.value)}
-            >
-              <option value="newest">Newest first</option>
-              <option value="price_low">Price: low to high</option>
-              <option value="price_high">Price: high to low</option>
-              <option value="ending">Ending soonest</option>
-            </select>
+    <div className="landing">
+      <section className="landing-hero">
+        <div className="hero-copy">
+          <h1>Your next find is <em>on campus.</em></h1>
+          <p>Buy and sell secondhand with NTHU and NYCU students. Find a textbook, pass on a bike, or ask for the one thing your dorm is missing.</p>
+          <div className="landing-actions">
+            <Link className="button primary" href="/marketplace">Browse marketplace <ArrowRight aria-hidden="true" size={18} /></Link>
+            <SellLink className="button secondary">Sell an item</SellLink>
           </div>
         </div>
-        {params.get("q") && (
-          <p className="caption">Search: {params.get("q")}</p>
-        )}
-        <ErrorText>{result.error || config.error}</ErrorText>
-        {result.loading ? (
-          <p className="loading" role="status">Loading listings…</p>
-        ) : (
-          result.data && (
-            <>
-              <ListingGrid listings={result.data.items} />
-              <Pagination
-                page={result.data.page}
-                total={result.data.total}
-                size={result.data.page_size}
-                change={(page) => change("page", String(page))}
-              />
-            </>
-          )
-        )}
-      </div>
+        <CampusIllustration />
+      </section>
+
+      <section className="landing-steps">
+        <h2>How it works</h2>
+        <ol>
+          <li><h3>Find or post</h3><p>Browse listings, sell an item, or post what you need in the Buyer forum.</p></li>
+          <li><h3>Meet on campus</h3><p>Agree on the price and a pickup spot with the other student.</p></li>
+          <li><h3>Confirm and review</h3><p>After the handoff, both people mark the deal complete and can leave a review.</p></li>
+        </ol>
+      </section>
+
+      <CategoryTiles />
+      <FreshListings />
+      <WantedStrip />
+
+      <section className="landing-trust">
+        <h2>Trading on campus</h2>
+        <div>
+          <article><BadgeCheck aria-hidden="true" /><h3>University email verification</h3><p>Verify your NTHU or NYCU email before posting or bidding.</p></article>
+          <article><ContactRound aria-hidden="true" /><h3>Contact details</h3><p>Verified members can request listing and wanted-post contacts. Only the buyer and seller can see their deal’s contact card.</p></article>
+          <article><Wallet aria-hidden="true" /><h3>Payment at handoff</h3><p>You arrange payment directly with the other student. AgoraP2P never collects it.</p></article>
+        </div>
+      </section>
+      <section className="landing-final">
+        <h2>Have something to pass on?</h2>
+        <SellLink className="button secondary">Sell an item <ArrowRight size={18} aria-hidden="true" /></SellLink>
+      </section>
     </div>
-  );
-}
-export default function Page() {
-  return (
-    <Suspense fallback={<p className="loading" role="status">Loading listings…</p>}>
-      <Marketplace />
-    </Suspense>
   );
 }

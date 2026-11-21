@@ -105,7 +105,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             event.preventDefault();
             const data = new FormData(event.currentTarget);
             router.push(
-              `/?q=${encodeURIComponent(String(data.get("q") || ""))}`,
+              `/marketplace?q=${encodeURIComponent(String(data.get("q") || ""))}`,
             );
           }}
         >
@@ -121,7 +121,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </button>
         </form>
         <nav aria-label="Main navigation">
-          <Link aria-current={path === "/" ? "page" : undefined} href="/">
+          <Link aria-current={path === "/marketplace" ? "page" : undefined} href="/marketplace">
             Marketplace
           </Link>
           <Link
@@ -230,7 +230,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <Wordmark />
           <nav aria-label="Footer navigation">
             <Link href="/guide">How it works</Link>
-            <Link href="/">Marketplace</Link>
+            <Link href="/marketplace">Marketplace</Link>
             <Link href="/forum">Buyer forum</Link>
           </nav>
           <p>A student project for NTHU and NYCU. No payments are handled here.</p>

@@ -59,7 +59,7 @@ For this workspace's installed Homebrew tools, add `/opt/homebrew/opt/node@22/bi
 - `backend/migrations/`: Alembic schema history.
 - `backend/scripts/seed.py`: labeled Python demo seeder.
 - `backend/tests/`: PostgreSQL-backed pytest suite; providers are mocked where indicated.
-- `frontend/src/app/`: Marketplace, listings, profiles, Buyer forum, selling, authentication, transaction detail, My deals (`/deals`) and How it works (`/guide`).
+- `frontend/src/app/`: Campus landing page (`/`), Marketplace (`/marketplace`), listings, profiles, Buyer forum (`/forum`), selling, authentication, transaction detail, My deals (`/deals`) and How it works (`/guide`). Bookmarked searches and filters such as `/?category=Books` redirect to the marketplace with their query parameters.
 - `frontend/src/components/`: listing cards, rating display, verification badge, countdown, status tags, contact gating, forms.
 
 ## Assumptions

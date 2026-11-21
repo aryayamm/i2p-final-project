@@ -9,7 +9,9 @@ import { ErrorText, Pagination } from "@/components/ui";
 import { WantedPost } from "@/components/wanted";
 
 function Forum() {
-  const expanded = useSearchParams().get("post");
+  const params = useSearchParams();
+  const published = params.get("post");
+  const expanded = published || params.get("view");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const result = useResource<PageResult<Wanted>>(
@@ -33,7 +35,7 @@ function Forum() {
           </Link>
         )}
       </div>
-      {result.data?.items.some((post) => post.id === expanded) && <p className="success" role="status">Wanted post published. Its details are expanded below.</p>}
+      {result.data?.items.some((post) => post.id === published) && <p className="success" role="status">Wanted post published. Its details are expanded below.</p>}
       <form
         className="row"
         onSubmit={(event) => {

@@ -81,7 +81,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
   return (
     <div className="split">
       <div className="main-column stack">
-        <Link href="/">Marketplace</Link>
+        <Link href="/marketplace">Marketplace</Link>
         <ErrorText>{result.error}</ErrorText>
         <div className="stack small-gap">
           <div className="row wrap">

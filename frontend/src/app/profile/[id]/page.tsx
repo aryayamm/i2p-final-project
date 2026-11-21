@@ -315,7 +315,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
               </div>
             ) : (
               <p className="empty">
-                No transactions yet. <Link href="/">Find an item</Link> and
+                No transactions yet. <Link href="/marketplace">Find an item</Link> and
                 arrange details with the seller externally.
               </p>
             )}

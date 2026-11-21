@@ -39,7 +39,8 @@ function Form({ mode }: { mode: Mode }) {
       if (mode === "login") {
         await send("/auth/login", values);
         await session.refresh();
-        router.push(params.get("next") === "/sell" ? "/sell" : "/");
+        const next = params.get("next");
+        router.push(next === "/sell" || next === "/forum/new" ? next : "/marketplace");
       } else {
         const path =
           mode === "register"
