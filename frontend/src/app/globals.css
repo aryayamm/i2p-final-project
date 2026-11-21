@@ -477,6 +477,17 @@ section h2 {
   margin: auto;
   padding: 32px;
 }
+.feed > form.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: 8px;
+}
+.feed > form.row > :is(input, button) {
+  min-height: max(44px, 2.75em);
+  line-height: 1.5;
+  padding: 8px 12px;
+}
 .wanted-post {
   padding: 24px 0;
   border-bottom: 1px solid var(--border);
