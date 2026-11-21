@@ -36,7 +36,7 @@ def transaction_guidance(transaction, viewer_id, other_username, reviewed, kind)
         message = f"This deal was {transaction.status}. No further action is needed."
     labels = ["Contact seller", "Seller selects buyer", "Buyer accepts", "Both mark completed", "Review"]
     if kind == "negotiable":
-        labels[:2] = ["Request to buy", "Seller picks a buyer"]
+        labels[:3] = ["Request to buy", "Seller picks a buyer", "You accept" if buyer else "Buyer accepts"]
     timeline = []
     for index, label in enumerate(labels):
         # A transaction is only created when a seller selects a buyer. Contact

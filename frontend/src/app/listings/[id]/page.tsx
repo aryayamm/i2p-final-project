@@ -1,4 +1,5 @@
 "use client";
+import { BuyerRequest, SellerRequests } from "@/components/purchase-requests";
 import { CopyUsername } from "@/components/deal-guidance";
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
@@ -78,6 +79,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
     own &&
     ((listing.kind === "negotiable" && listing.status === "available") ||
       listing.status === "awaiting_selection");
+  const SelectionPanel = listing.kind === "negotiable" ? "details" : "section";
   return (
     <div className="split">
       <div className="main-column stack">
@@ -209,6 +211,8 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
         />
       )}
       <aside className="side-column stack">
+        {!own && listing.kind === "negotiable" && listing.status === "available" &&
+          <BuyerRequest key={`${id}:${user?.id}:${listing.request_status}`} listing={listing} reload={result.reload} />}
         {listing.deal_guidance && <section className="next-step stack small-gap"><h2>{listing.deal_guidance.title}</h2><p>{listing.deal_guidance.message}</p>{listing.deal_guidance.copy_value && <CopyUsername value={listing.deal_guidance.copy_value} />}</section>}
         <section className="stack small-gap">
           <h2>
@@ -311,9 +315,11 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
             ))}
           </section>
         )}
+        {own && listing.kind === "negotiable" && ["available", "reserved", "in_progress"].includes(listing.status) &&
+          <SellerRequests key={id} listing={listing} canSelect={canSelect} />}
         {canSelect && (
-          <section className="stack">
-            <h2>Select buyer</h2>
+          <SelectionPanel className="stack">
+            {listing.kind === "negotiable" ? <summary>Select someone who hasn’t requested</summary> : <h2>Select buyer</h2>}
             <p className="caption">
               Agree externally first.{" "}
               {listing.kind === "auction"
@@ -390,7 +396,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
                 </form>
               </div>
             )}
-          </section>
+          </SelectionPanel>
         )}
         {own &&
           [

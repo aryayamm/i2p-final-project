@@ -35,6 +35,10 @@ export type Estimate = {
   label: string;
 };
 export type Listing = {
+  can_request?: boolean;
+  can_withdraw?: boolean;
+  requires_profile_contact?: boolean;
+  request_status?: "pending" | "withdrawn" | "selected" | "closed" | null;
   deal_guidance?: { title: string; message: string; copy_value: string | null };
   id: string;
   title: string;

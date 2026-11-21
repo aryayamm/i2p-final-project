@@ -40,7 +40,7 @@ function Form({ mode }: { mode: Mode }) {
         await send("/auth/login", values);
         await session.refresh();
         const next = params.get("next");
-        router.push(next === "/sell" || next === "/forum/new" ? next : "/marketplace");
+        router.push(next === "/sell" || next === "/forum/new" || (next && /^\/listings\/[a-zA-Z0-9-]+$/.test(next)) ? next : "/marketplace");
       } else {
         const path =
           mode === "register"
@@ -120,8 +120,8 @@ function Form({ mode }: { mode: Mode }) {
                 autoComplete="username"
               />
               <span className="caption">
-                3–30 lowercase letters, numbers, or underscores. Buyers are
-                selected by this exact username.
+                3–30 lowercase letters, numbers, or underscores. Sellers see
+                this public username on your purchase requests.
               </span>
             </Field>
             <Field label="Display name">

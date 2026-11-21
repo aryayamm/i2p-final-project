@@ -8,6 +8,7 @@ const kinds = {
   accept: [UserCheck, "Press Accept"],
   complete: [Handshake, "Confirm your exchange"],
   review: [Star, "Leave a review"],
+  select_buyer: [UserCheck, "Pick a buyer"],
   select_bidder: [Gavel, "Pick the winner"],
 } as const;
 

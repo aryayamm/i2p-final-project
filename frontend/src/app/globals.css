@@ -1262,7 +1262,11 @@ summary {
 }
 .transaction-page .next-step button.primary { align-self: flex-start; }
 .transaction-page .deal-tools button { font-size: var(--type-caption); padding-inline: var(--space-2); min-height: var(--control-height); }
-.transaction-page .contact-warning { background: var(--surface); color: var(--warning-text); padding: var(--space-3); border-inline-start: 3px solid currentColor; }
+.contact-warning { background: var(--surface); color: var(--warning-text); padding: var(--space-3); border-inline-start: 3px solid currentColor; }
+.purchase-queue, .request-row { padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
+.request-row { overflow-wrap: anywhere; background: var(--background); }
+.request-row > button, .request-withdraw { align-self: flex-start; min-height: var(--control-height); }
+.request-withdraw { text-decoration: underline; }
 #edit-contact { scroll-margin-top: var(--mobile-header-height, 64px); }
 .deals-page .count-badge { font: 600 var(--type-caption)/1.6 Inter, system-ui, sans-serif; vertical-align: middle; padding-inline: var(--space-2); }
 .deals-page .empty { padding: var(--space-4); }

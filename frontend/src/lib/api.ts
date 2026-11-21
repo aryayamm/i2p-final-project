@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 export class ApiError extends Error {
-  constructor(message: string, public fields: Record<string, string> = {}) { super(message); }
+  constructor(message: string, public fields: Record<string, string> = {}, public requiresProfileContact = false) { super(message); }
 }
 export async function api<T>(
   path: string,
@@ -35,8 +35,9 @@ export async function api<T>(
     }
     throw new ApiError(
       Array.isArray(detail) ? "Check the highlighted fields."
+        : typeof detail?.message === "string" ? detail.message
         : typeof detail === "string" ? detail
-        : "The API is unavailable. It may be waking from a cold start; try again shortly.", fields);
+        : "The API is unavailable. It may be waking from a cold start; try again shortly.", fields, detail?.requires_profile_contact === true);
 
   }
   if (options.method && options.method !== "GET") window.dispatchEvent(new Event("agora-actions-changed"));

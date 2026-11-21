@@ -5,8 +5,8 @@ import { Search, Phone, UserCheck, Check, Star } from "lucide-react";
 import Link from "next/link";
 export const slides = [
   { title: "Browse or search", text: "Find textbooks, electronics and dorm essentials from campus sellers.", icon: Search },
-  { title: "Contact the seller", text: "Verified students can see listing contacts. Agree on price and pickup externally, and give the seller your public username.", icon: Phone },
-  { title: "Seller selects the buyer", text: "The seller enters the buyer’s username and agreed price. The buyer reviews the deal and presses Accept.", icon: UserCheck },
+  { title: "Request to buy", text: "For a negotiable item, confirm your request to share your saved profile contact with the seller.", icon: Phone },
+  { title: "Seller picks a buyer", text: "The seller chooses a request and enters the agreed price. If selected, you review the deal and press Accept.", icon: UserCheck },
   { title: "Both mark completed", text: "Meet and exchange the item. Each person then presses Mark as completed. AgoraP2P does not collect payments or provide chat.", icon: Check },
   { title: "Leave a review", text: "Once both people confirm completion, each can leave one review. Find your next step in My deals.", icon: Star },
 ];
@@ -17,7 +17,7 @@ export function GuideContent() {
         <Icon size={20} aria-hidden="true" /><div><h3>{title}</h3><p>{text}</p></div>
       </li>)}
     </ol></section>
-    <section><h2>Selling</h2><p>Publish with Sell item. When contacted, ask for the buyer’s username. Select that buyer and enter the agreed price. Wait for acceptance, arrange the exchange, then both mark completed and review.</p></section>
+    <section><h2>Selling</h2><p>Publish with Sell item. Open Who wants this? on your listing, pick a buyer and enter the agreed price. For someone who hasn’t requested, use their exact public username. Wait for acceptance, arrange the exchange, then both mark completed and review.</p></section>
     <section><h2>Auctions</h2><p>Place a bid before the deadline. After bidding ends, the seller chooses a bidder at that bidder’s recorded highest price. The highest bid does not guarantee purchase. The selected buyer must accept.</p></section>
     <section><h2>Wanted</h2><p>Use Buyer forum to post what you need and a contact method. Others contact you externally. Edit or close the post when it is fulfilled. Wanted posts do not create transactions.</p><Link href="/forum/new">Post a wanted item</Link></section></div>;
 }

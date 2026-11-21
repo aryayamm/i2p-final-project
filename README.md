@@ -89,11 +89,23 @@ For this workspace's installed Homebrew tools, add `/opt/homebrew/opt/node@22/bi
 - The marketplace includes available, reserved, in-progress, and ended auctions, clearly labeled; sold/closed items remain accessible through profiles and historical URLs. Available auctions derive their expired status on every access from database time and bid history; no scheduler or always-on worker is required.
 - Expired auctions cannot be edited or restarted. They can be closed; historical bid/transaction records cannot be deleted. Cancelled/declined records remain accessible to their participants.
 - Listing edits replace the submitted content and photo selection. Removing a photo detaches it; the seller can delete it from “Unused uploaded photos” on the sell form. Listing deletion also detaches photos for explicit cleanup.
-- Buyer selection uses an exact username lookup and matched profile before confirmation. Auction price is always the selected bidder's recorded highest bid, regardless of any price sent by a client.
+- Sellers pick a pending request and confirm the agreed price, or expand the exact-username fallback. Auction price is always the selected bidder's recorded highest bid, regardless of any price sent by a client.
 - Basic fixed-window rate limits use PostgreSQL: login 20/hour/account; registration 5/hour/email; resend/reset 3/hour/email; AI 5/hour/user; uploads 30/hour/user. Authentication also has a shared IP limit ten times the per-email limit. Proxy IPs may share that limit; arbitrary forwarded headers are not trusted.
 - The in-app Action needed bell and My deals reflect current transaction and auction states. The bell polls every 30 seconds while the tab is visible. Deal alerts have no email or push delivery. No bid retractions, automatic auction sale, fraud scoring, disputes, or background keep-alives.
 
 ## Authentication and state integrity
+
+### Purchase requests
+
+On an available negotiable listing, **Request to buy** asks for consent before sharing the buyer’s saved contact method and value with that listing’s seller. **Who wants this?** is the seller’s searchable list. The `purchase_requests` table keeps one row per listing and buyer. The API caps each listing at 50 pending requests and rate-limits creation attempts to 20 per user per hour.
+
+| API endpoint | Purpose |
+| --- | --- |
+| `POST /listings/{id}/requests` | Create a request or reactivate a withdrawn one |
+| `GET /listings/{id}/requests/me` | Read your own request status |
+| `DELETE /listings/{id}/requests/me` | Withdraw your pending request |
+| `GET /listings/{id}/requests?q=...` | Seller-only search by public username or display name |
+| `POST /listings/{id}/select-buyer` | Confirm a request with `request_id` and the agreed `price`, or use the existing `username` fallback |
 
 FastAPI owns permissions and consequential validation. Passwords use Argon2. Sessions use signed HS256 JWTs, seven-day expiry, issuer/audience checks, and a database session version. Logout invalidates all sessions for that account; password reset also invalidates existing sessions.
 
