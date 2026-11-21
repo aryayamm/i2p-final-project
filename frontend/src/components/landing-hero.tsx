@@ -12,8 +12,9 @@ import "./landing-hero.css";
 const motion = {
   depths: [0.16, 0.36, 0.64, 1], pointerX: 15, pointerY: 6, scrollDrift: 0.09,
   easeMs: 150, swayPeriod: 6500, sway: 2.5, mobileSway: 7,
-  wheelSpeed: 0.012, hoverWheelSpeed: 0.095, scrollSpin: 0.6,
-  bobPeriod: 900, bob: 1.4, hop: 9, roll: 0.4, maxRoll: 22, cardMs: 4500, cardRise: 12, cardRiseMs: 320,
+  wheelSpeed: 0.012, hoverWheelSpeed: 0.095, scrollRange: 0.7, settlePx: 0.15, parkedAt: 0.98,
+  hoverSpinMultiplier: 1.6, wheelRadiusRatio: 62 / 385,
+  bobPeriod: 900, bob: 1.4, hop: 9, cardMs: 4500, cardRise: 12, cardRiseMs: 320,
 };
 
 const ridges = [
@@ -27,11 +28,16 @@ export function LandingHero() {
   const ride = useRef<HTMLDivElement>(null);
   const request = useRef<Promise<PageResult<Listing>> | null>(null);
   const [items, setItems] = useState<Listing[]>([]);
+  const itemCount = useRef(0);
   const [index, setIndex] = useState(0);
   useEffect(() => {
     let mounted = true;
     request.current ??= api<PageResult<Listing>>("/listings?sort=newest&page_size=3");
-    request.current.then(page => { if (mounted) setItems(page.items.slice(0, 3)); }).catch(() => {});
+    request.current.then(page => { if (mounted) {
+      const latest = page.items.slice(0, 3);
+      itemCount.current = latest.length;
+      setItems(latest);
+    } }).catch(() => {});
     return () => { mounted = false; };
   }, []);
 
@@ -42,8 +48,8 @@ export function LandingHero() {
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const mobile = matchMedia("(max-width: 800px), (pointer: coarse)");
     let visible = false, frame = 0, last = 0, time = 0, elapsed = 0;
-    let px = 0, py = 0, x = 0, y = 0, angle = 0, lift = 0, roll = 0;
-    let scroll = window.scrollY, previousScroll = scroll, drift = 0;
+    let px = 0, py = 0, x = 0, y = 0, angle = 0, lift = 0, position = 0;
+    let scroll = window.scrollY, drift = 0;
     function pointer(event: PointerEvent) {
       if (mobile.matches) return;
       const rect = hero.getBoundingClientRect();
@@ -64,30 +70,46 @@ export function LandingHero() {
         const depth = motion.depths[i];
         layer.style.transform = `translate(${x * depth}px, ${(y + drift) * depth}px)`;
       });
-      const delta = scroll - previousScroll;
-      previousScroll = scroll;
+      const progress = Math.max(0, Math.min(1, scroll / (hero.clientHeight * motion.scrollRange)));
+      const distance = Math.max(0, hero.clientWidth - bike.offsetWidth - 2 * bike.offsetLeft);
+      const target = progress * distance;
+      const delta = Math.abs(target - position) <= motion.settlePx ? target - position : (target - position) * ease;
+      position += delta;
+      const moving = delta !== 0 || target !== position;
       const engaged = bike.matches(":hover, :focus-within");
+      bike.toggleAttribute("data-moving", moving);
+      bike.toggleAttribute("data-parked", !moving && progress >= motion.parkedAt);
       lift += ((engaged ? motion.hop : 0) - lift) * ease;
-      roll = Math.max(-motion.maxRoll, Math.min(motion.maxRoll, roll + delta * motion.roll)) * (1 - ease);
-      angle = (angle + delta * motion.scrollSpin + dt * (engaged ? motion.hoverWheelSpeed : motion.wheelSpeed)) % 360;
-      bike.style.transform = `translate(${roll}px, ${Math.sin(time / motion.bobPeriod) * motion.bob - lift}px)`;
+      const rotation = delta * 180 / (Math.PI * bike.offsetWidth * motion.wheelRadiusRatio);
+      const spin = moving
+        ? rotation * (engaged ? motion.hoverSpinMultiplier : 1)
+        : dt * (engaged ? motion.hoverWheelSpeed : motion.wheelSpeed);
+      angle = (angle + spin) % 360;
+      const bob = moving ? 0 : Math.sin(time / motion.bobPeriod) * motion.bob;
+      bike.style.transform = `translate(${position}px, ${bob - lift}px)`;
       bike.style.setProperty("--wheel-angle", angle + "deg");
-      if (!engaged && !hero.matches(":hover, :focus-within") && items.length > 1) {
+      if (!moving && progress >= motion.parkedAt && !hero.matches(":hover, :focus-within") && itemCount.current > 1) {
         elapsed += dt;
-        if (elapsed >= motion.cardMs) { elapsed = 0; setIndex(i => (i + 1) % items.length); }
+        if (elapsed >= motion.cardMs) { elapsed = 0; setIndex(i => (i + 1) % itemCount.current); }
       }
       const rise = Math.max(0, 1 - elapsed / motion.cardRiseMs);
-      bike.style.setProperty("--card-offset", (items.length > 1 ? motion.cardRise * rise * rise : 0) + "px");
+      bike.style.setProperty("--card-offset", (itemCount.current > 1 ? motion.cardRise * rise * rise : 0) + "px");
       frame = requestAnimationFrame(tick);
     }
     function sync() {
       cancelAnimationFrame(frame);
-      last = 0; previousScroll = scroll;
+      last = 0;
       if (reduced.matches) {
         layers.forEach(layer => layer.style.removeProperty("transform"));
         bike.style.removeProperty("transform"); bike.style.removeProperty("--wheel-angle"); bike.style.removeProperty("--card-offset");
       } else if (visible && !document.hidden) frame = requestAnimationFrame(tick);
     }
+    function measureViewport() {
+      hero.style.setProperty("--hero-viewport", document.documentElement.clientWidth + "px");
+    }
+    measureViewport();
+    const resize = new ResizeObserver(measureViewport);
+    resize.observe(document.documentElement);
     const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; sync(); });
     observer.observe(hero);
     hero.addEventListener("pointermove", pointer, { passive: true });
@@ -96,18 +118,18 @@ export function LandingHero() {
     reduced.addEventListener("change", sync);
     document.addEventListener("visibilitychange", sync);
     return () => {
-      observer.disconnect(); cancelAnimationFrame(frame);
+      resize.disconnect(); observer.disconnect(); cancelAnimationFrame(frame);
       hero.removeEventListener("pointermove", pointer); hero.removeEventListener("pointerleave", leave);
       window.removeEventListener("scroll", scrolled); reduced.removeEventListener("change", sync);
       document.removeEventListener("visibilitychange", sync);
     };
-  }, [items.length]);
+  }, []);
 
   const item = items[index];
   return <section ref={root} className="campus-hero" aria-labelledby="campus-headline">
     <div className="campus-scenery" aria-hidden="true">
       <div className="campus-sun" data-depth="" />
-      <svg viewBox="0 0 1200 420" preserveAspectRatio="none" focusable="false">
+      <svg viewBox="0 0 1200 420" preserveAspectRatio="xMidYMax slice" focusable="false">
         {ridges.map((d, i) => <path data-depth="" key={d} className={`ridge ridge-${i}`} d={d} />)}
       </svg>
       <div className="campus-road" />
