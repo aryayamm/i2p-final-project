@@ -270,7 +270,8 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
         {tab === "Listings" && (
           <section>
             <h2>{own ? "My listings" : "Active listings"}</h2>
-            <ListingGrid listings={profile.listings} hideSeller showSell={own} />
+            {own || profile.listings.length ? <ListingGrid listings={profile.listings} hideSeller showSell={own} /> :
+              <p className="empty">This student has no active listings. <Link href="/marketplace">Browse the marketplace</Link>.</p>}
             {own && (
               <p className="caption mt-4">
                 Open a listing to edit, close, delete, or select a buyer.
@@ -288,8 +289,8 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
               ))
             ) : (
               <p className="empty">
-                No wanted posts.{" "}
-                <Link href="/forum/new">Post a wanted item</Link>.
+                {own ? <>No wanted posts yet. <Link href="/forum/new">Post a wanted item</Link>.</> :
+                  <>This student has no open requests. <Link href="/forum">Browse the Buyer forum</Link>.</>}
               </p>
             )}
           </section>

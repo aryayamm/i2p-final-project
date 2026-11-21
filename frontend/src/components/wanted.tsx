@@ -42,7 +42,7 @@ export function WantedEditor({
         </div>
       )}
       <form
-        className="stack"
+        className={inline ? "editor-panel stack" : "stack"}
         onSubmit={(event) => {
           event.preventDefault();
           const values = Object.fromEntries(new FormData(event.currentTarget));

@@ -59,10 +59,10 @@ function Forum() {
         result.data.items.map((post) => (
           <WantedPost key={post.id} post={post} expanded={post.id === expanded} reload={result.reload} />
         ))
-      ) : (
+      ) : !result.error && (
         <p className="empty">
-          No open wanted posts match. Change your search or post the item you
-          need.
+          {query ? "No wanted posts match your search. Try another item name." : "No open wanted posts yet."}
+          {!query && user?.verified && <> <Link href="/forum/new">Post the first request</Link>.</>}
         </p>
       )}
       {result.data && (

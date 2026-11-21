@@ -141,8 +141,9 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
             <div>
               <h2>Bid ranking</h2>
               <ErrorText>{bids.error}</ErrorText>
-              {!bids.data?.ranking.length ? (
-                <p className="caption">
+              {!bids.data && bids.loading && <p className="loading" role="status">Loading bids…</p>}
+              {bids.data && (bids.data.ranking.length === 0 ? (
+                <p className="empty">
                   No bids yet. The first bid must meet the starting price.
                 </p>
               ) : (
@@ -176,9 +177,9 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
                     </tbody>
                   </table>
                 </div>
-              )}
+              ))}
             </div>
-            <div>
+            {!!bids.data?.history.length && <div>
               <h2>Bid history</h2>
               {bids.data?.history.map((entry) => (
                 <p className="caption" key={entry.id}>
@@ -186,7 +187,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
                   {taipei(entry.created_at)} (Taipei)
                 </p>
               ))}
-            </div>
+            </div>}
           </section>
         )}
       </div>
@@ -427,6 +428,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
               {!listing.has_bids && listing.transaction_ids.length === 0 && (
                 <>
                 <button
+                  className="danger"
                   disabled={action.busy}
                   onClick={() => {
                     if (

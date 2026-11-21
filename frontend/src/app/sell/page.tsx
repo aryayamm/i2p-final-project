@@ -65,7 +65,7 @@ function Editor({ listing }: { listing?: Listing }) {
       <ErrorText>{config.error}</ErrorText>
       <form
         ref={form}
-        className="stack"
+        className="editor-panel stack"
         onSubmit={(event) => {
           event.preventDefault();
           const values = Object.fromEntries(new FormData(event.currentTarget));

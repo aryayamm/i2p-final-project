@@ -59,8 +59,16 @@ For this workspace's installed Homebrew tools, add `/opt/homebrew/opt/node@22/bi
 - `backend/migrations/`: Alembic schema history.
 - `backend/scripts/seed.py`: labeled Python demo seeder.
 - `backend/tests/`: PostgreSQL-backed pytest suite; providers are mocked where indicated.
-- `frontend/src/app/`: Campus landing page (`/`), Marketplace (`/marketplace`), listings, profiles, Buyer forum (`/forum`), selling, authentication, transaction detail, My deals (`/deals`) and How it works (`/guide`). Bookmarked searches and filters such as `/?category=Books` redirect to the marketplace with their query parameters.
-- `frontend/src/components/`: listing cards, rating display, verification badge, countdown, status tags, contact gating, forms.
+- `frontend/src/app/` contains the route pages and shared design tokens in `globals.css`. Landing-page styles live in `landing.css`.
+- `frontend/src/components/` contains the header and footer, landing feeds, listing cards, contact fields, deal tracker, notifications and shared dialogs.
+- `frontend/src/proxy.ts` redirects bookmarked listing searches and filters such as `/?category=Books` to `/marketplace` with their query parameters.
+
+| Area | Browser routes |
+| --- | --- |
+| Discovery | `/` for the landing page, `/marketplace` for search, filters and pagination, `/listings/[id]` for item details |
+| Posting and profiles | `/sell`, `/forum`, `/forum/new`, `/profile/[id]` |
+| Exchanges | `/deals` for action items and history, `/transactions/[id]` for a participant’s tracker and reviews, `/guide` for the walkthrough |
+| Accounts | `/login`, `/register`, `/verify-email`, `/reset-password` |
 
 ## Assumptions
 

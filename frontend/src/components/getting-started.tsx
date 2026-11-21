@@ -11,7 +11,12 @@ export const slides = [
   { title: "Leave a review", text: "Once both people confirm completion, each can leave one review. Find your next step in My deals.", icon: Star },
 ];
 export function GuideContent() {
-  return <div className="stack"><section className="stack"><h2>Buying</h2>{slides.map(({title,text,icon: Icon}) => <article key={title}><h3><Icon size={20} aria-hidden="true" /> {title}</h3><p>{text}</p></article>)}</section>
+  return <div className="guide-content stack"><section><h2>Buying</h2>
+    <ol className="guide-steps">
+      {slides.map(({title,text,icon: Icon}) => <li key={title}>
+        <Icon size={20} aria-hidden="true" /><div><h3>{title}</h3><p>{text}</p></div>
+      </li>)}
+    </ol></section>
     <section><h2>Selling</h2><p>Publish with Sell item. When contacted, ask for the buyer’s username. Select that buyer and enter the agreed price. Wait for acceptance, arrange the exchange, then both mark completed and review.</p></section>
     <section><h2>Auctions</h2><p>Place a bid before the deadline. After bidding ends, the seller chooses a bidder at that bidder’s recorded highest price. The highest bid does not guarantee purchase. The selected buyer must accept.</p></section>
     <section><h2>Wanted</h2><p>Use Buyer forum to post what you need and a contact method. Others contact you externally. Edit or close the post when it is fulfilled. Wanted posts do not create transactions.</p><Link href="/forum/new">Post a wanted item</Link></section></div>;

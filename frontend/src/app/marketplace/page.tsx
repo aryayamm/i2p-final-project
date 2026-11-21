@@ -47,11 +47,7 @@ function Marketplace() {
             setFiltersOpen(false);
           }}
         >
-          <p className="caption">
-            {result.data
-              ? `${result.data.total} listings found`
-              : "Loading result count…"}
-          </p>
+          {result.data && <p className="caption">{result.data.total} listings found</p>}
           <Field label="Category">
             <select key={config.data ? "ready" : "loading"} name="category" defaultValue={params.get("category") || ""}>
               <option value="">All categories</option>
@@ -149,7 +145,10 @@ function Marketplace() {
         )}
         <ErrorText>{result.error || config.error}</ErrorText>
         {result.loading ? (
-          <p className="loading" role="status">Loading listings…</p>
+          <div className="listing-grid listing-placeholders" role="status">
+            <span className="sr-only">Loading listings…</span>
+            {[0, 1, 2].map((slot) => <div key={slot} aria-hidden="true" className="listing-card"><div className="skeleton" /></div>)}
+          </div>
         ) : (
           result.data && (
             <>
