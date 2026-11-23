@@ -78,9 +78,9 @@ function Form({ mode }: { mode: Mode }) {
       {result && (
         <div className="stack small-gap" role="status">
           <p>{result.message}</p>
-          {result.dev_link && (
+          {config.data?.dev_mode && result.dev_link && (
             <div className="estimate">
-              <p>Development verification: no email was sent.</p>
+              <p>Demo mode: this link stands in for an email and does not prove mailbox ownership.</p>
               <Link href={result.dev_link}>
                 Open development{" "}
                 {mode === "reset-password" ? "password-reset" : "verification"}{" "}

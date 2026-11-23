@@ -37,7 +37,6 @@ function Wordmark() {
 export function Shell({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [loading, setLoading] = useState(true);
-  const [dev, setDev] = useState(false);
   const [error, setError] = useState("");
   const logout = useAction();
   const [menu, setMenu] = useState(false);
@@ -76,11 +75,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   async function refresh() {
     try {
-      const result = await api<{ user: SessionUser | null; dev_mode: boolean }>(
+      const result = await api<{ user: SessionUser | null }>(
         "/auth/me",
       );
       setUser(result.user);
-      setDev(result.dev_mode);
       setError("");
     } catch (error) {
       setError((error as Error).message);
@@ -205,12 +203,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
           )}
         </nav>
       </header>
-      {dev && (
-        <div className="dev-banner">
-          Local/demo verification is enabled. Verification links do not prove
-          mailbox ownership. Use seed data only.
-        </div>
-      )}
       {error && (
         <div className="notice">
           <p role="alert">{error}</p>
