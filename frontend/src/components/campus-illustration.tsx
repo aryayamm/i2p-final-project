@@ -1,10 +1,7 @@
 export function CampusIllustration() {
   return (
-    <svg className="campus-illustration" viewBox="0 0 560 380" fill="none" aria-hidden="true" focusable="false">
+    <svg viewBox="84 66 385 259" fill="none" aria-hidden="true" focusable="false">
       <defs>
-        <pattern id="campus-grid" width="32" height="32" patternUnits="userSpaceOnUse">
-          <path d="M32 0H0V32" stroke="var(--primary-tint)" opacity=".15" />
-        </pattern>
         <g id="bicycle-wheel">
           <circle r="62" fill="var(--surface)" stroke="var(--text)" strokeWidth="9" />
           <g stroke="var(--primary)" strokeWidth="2">
@@ -13,13 +10,8 @@ export function CampusIllustration() {
           <circle r="8" fill="var(--text)" />
         </g>
       </defs>
-      <rect width="560" height="380" fill="var(--primary-dark)" />
-      <rect width="560" height="380" fill="url(#campus-grid)" />
-      <circle cx="393" cy="116" r="82" fill="var(--star)" />
-      <path d="M0 276l91-47 62 27 80-70 53 30 71-71 69 58 86-46 48 25v198H0Z" fill="var(--primary)" />
-      <path d="M0 326h560" stroke="var(--primary-tint)" strokeWidth="2" />
-      <use href="#bicycle-wheel" x="159" y="255" />
-      <use href="#bicycle-wheel" x="392" y="255" />
+      <g transform="translate(159 255)"><use className="ride-wheel" href="#bicycle-wheel" /></g>
+      <g transform="translate(392 255)"><use className="ride-wheel" href="#bicycle-wheel" /></g>
       <g strokeLinecap="round" strokeLinejoin="round">
         <path d="m159 255 53-96 44 96Zm53-96 116 12-72 84m72-84 64 84" stroke="var(--text)" strokeWidth="15" />
         <path d="m159 255 53-96 44 96Zm53-96 116 12-72 84m72-84 64 84" stroke="var(--accent)" strokeWidth="9" />
@@ -32,7 +24,7 @@ export function CampusIllustration() {
         <path d="m351 116-9-25 58-8 8 32" fill="var(--accent)" stroke="var(--text)" strokeWidth="3" />
         <path d="m367 119 3-36 51 4-3 36" fill="var(--primary-tint)" stroke="var(--text)" strokeWidth="3" />
         <path d="m338 112 11 60h75l16-60Z" fill="var(--background)" stroke="var(--text)" strokeWidth="4" />
-        <image href="/logo-navbar.png" x="356" y="115" width="62" height="54" />
+        <text x="387" y="148" textAnchor="middle" fontFamily="Georgia, serif" fontWeight="bold" fontSize="20" fill="var(--primary-dark)">Agora</text>
       </g>
     </svg>
   );

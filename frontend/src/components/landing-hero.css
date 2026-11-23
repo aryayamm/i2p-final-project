@@ -1,0 +1,101 @@
+.campus-hero {
+  --road-height: 42px;
+  position: relative;
+  isolation: isolate;
+  --ride-inset: clamp(16px, 4%, 64px);
+  width: var(--hero-viewport, 100%);
+  margin-inline: calc((100% - var(--hero-viewport, 100%)) / 2);
+  height: clamp(560px, 82vh, 820px);
+  overflow: clip;
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: calc(-1 * clamp(24px, 4vw, 56px));
+  background: var(--background);
+}
+.campus-scenery {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background-color: var(--background);
+  background-image: linear-gradient(to right, color-mix(in srgb, var(--primary) 9%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--primary) 9%, transparent) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+.campus-sun { position: absolute; right: 14%; top: 8%; width: clamp(100px, 12vw, 180px); aspect-ratio: 1; border-radius: 50%; background: var(--star); }
+.campus-scenery > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.campus-scenery .ridge-0 { fill: color-mix(in srgb, var(--primary) 30%, var(--primary-tint)); }
+.campus-scenery .ridge-1 { fill: var(--primary); }
+.campus-scenery .ridge-2 { fill: var(--primary-dark); }
+.campus-road {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--road-height);
+  background: var(--text);
+  border-top: 3px solid var(--primary-tint);
+}
+.campus-road::after {
+  content: "";
+  position: absolute;
+  inset: 58% 0 auto;
+  height: 2px;
+  background: repeating-linear-gradient(to right, var(--star) 0 34px, transparent 34px 114px);
+}
+.campus-hero::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 var(--road-height);
+  background: linear-gradient(105deg, var(--background) 7%, color-mix(in srgb, var(--background) 96%, transparent) 54%, transparent 76%);
+}
+.campus-copy { position: relative; z-index: 2; margin-top: clamp(20px, 4vh, 48px); width: min(64%, 43rem); margin-inline-start: max(clamp(16px, 4vw, 56px), calc((100% - 1168px) / 2)); padding-bottom: var(--road-height); }
+.campus-copy h1 { font-size: clamp(3rem, 5vw, 4.75rem); line-height: .98; text-wrap: balance; }
+.campus-copy em { color: var(--primary-dark); display: block; }
+.campus-copy p { margin-block: var(--space-6); max-width: 44ch; color: var(--text); font-size: clamp(1rem, 1.3vw, 1.125rem); }
+.campus-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.campus-actions .button { border-radius: var(--radius-pill); }
+.campus-actions .secondary { border-color: var(--control-border); }
+.campus-ride {
+  position: absolute;
+  left: var(--ride-inset);
+  bottom: calc(var(--road-height) - 8px);
+  width: clamp(190px, min(24vw, 31vh), 340px);
+}
+.campus-bike { border-radius: var(--radius-card); }
+.campus-bike svg { width: 100%; height: auto; display: block; }
+.campus-bike:focus-visible, .basket-listing:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; box-shadow: 0 0 0 7px var(--surface); }
+.campus-bike .ride-wheel { transform-box: fill-box; transform-origin: center; transform: rotate(var(--wheel-angle, 0deg)); }
+.basket-listing {
+  position: absolute;
+  bottom: 78%;
+  right: 3%;
+  width: min(12rem, 64%);
+  min-height: var(--control-height);
+  padding: 8px 12px;
+  background: var(--surface);
+  color: var(--text);
+  border: 2px solid var(--primary-dark);
+  border-radius: var(--radius);
+  box-shadow: 3px 3px 0 var(--primary-dark);
+  text-decoration: none;
+  transform: translateY(var(--card-offset, 0px)) rotate(-4deg);
+}
+.basket-listing strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.basket-listing span { font-size: var(--type-caption); color: var(--primary-dark); }
+@media (max-width: 800px) {
+  .campus-hero { height: clamp(440px, 72vh, 600px); align-items: flex-start; --road-height: 22px; }
+  .campus-copy { width: auto; max-width: 36rem; margin: 0; padding: 16px 16px 0; }
+  .campus-copy h1 { font-size: clamp(2.25rem, 7vw, 3.5rem); }
+  .campus-copy p { margin-block: var(--space-4); }
+  .campus-hero::before { display: none; }
+  .campus-sun { top: auto; bottom: 25%; width: 80px; right: 19%; }
+  .campus-scenery > svg { top: auto; bottom: 0; height: 46%; }
+  .campus-ride { width: clamp(122px, min(36vw, 21vh), 190px); bottom: calc(var(--road-height) - 3px); }
+  .basket-listing { width: 130px; max-width: 80%; font-size: var(--type-caption); }
+}
+
+.campus-ride .basket-listing { visibility: hidden; }
+.campus-ride:not([data-moving]):is([data-parked], :hover, :focus-within) .basket-listing { visibility: visible; }
+@media (prefers-reduced-motion: reduce) {
+  .campus-ride { left: auto; right: var(--ride-inset); transform: none !important; }
+  .campus-ride .basket-listing { visibility: visible; }
+}

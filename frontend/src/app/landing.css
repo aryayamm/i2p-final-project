@@ -12,26 +12,7 @@
 }
 .landing h3 { font-weight: 600; }
 .landing .button { border-radius: var(--radius-pill); }
-.landing-hero {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: center;
-  gap: clamp(20px, 4vw, 56px);
-}
-.hero-copy { max-width: 33rem; }
-.hero-copy h1 {
-  font-size: clamp(3rem, 6.4vw, 5.25rem);
-  line-height: .98;
-  text-wrap: balance;
-}
-.hero-copy h1 em { display: block; color: var(--primary); }
-.hero-copy p {
-  margin-block: var(--space-6);
-  max-width: 47ch;
-  color: var(--muted-text);
-  font-size: clamp(1rem, 1.3vw, 1.125rem);
-}
-.landing-actions, .landing-section-head, .landing-empty, .landing-final {
+.landing-section-head, .landing-empty, .landing-final {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -39,11 +20,6 @@
 }
 .landing .button.secondary { border-color: var(--control-border); }
 .landing .button.secondary:hover { background: var(--primary-tint); }
-.campus-illustration {
-  display: block;
-  width: 100%;
-  border-radius: var(--radius-card) clamp(48px, 7vw, 96px) var(--radius-card) var(--radius-card);
-}
 .landing-section, .landing-steps, .landing-trust { display: grid; gap: var(--space-6); }
 .landing-steps {
   padding-block: var(--space-6);
@@ -112,14 +88,11 @@
 .landing-trust p { color: var(--text); }
 .landing-final { padding-block-end: var(--space-4); }
 @media (max-width: 800px) {
-  .landing-hero { grid-template-columns: minmax(0, 1fr); }
-  .campus-illustration { max-width: 560px; justify-self: center; }
   .category-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 600px) {
   .landing-section, .landing-steps, .landing-trust { gap: var(--space-4); }
   .landing-steps ol, .landing-strip, .landing-trust > div { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
-  .hero-copy p { margin-block: var(--space-4); }
   .category-tiles a { gap: var(--space-2); }
   .landing-skeletons { gap: var(--space-2); }
 }
