@@ -6,8 +6,14 @@ import { send, useAction, useResource } from "@/lib/api";
 import type { Config } from "@/lib/types";
 import { ErrorText, FieldErrors, Field } from "./ui";
 import { useSession } from "./shell";
+import { Modal } from "./modal";
 type Mode = "login" | "register" | "verify-email" | "reset-password";
 type Result = { message: string; dev_link?: string | null };
+const loginEmailKey = "agora-registration-email";
+type Registration =
+  | { status: "verified" }
+  | { status: "email"; email: string }
+  | { status: "manual"; link: string };
 
 function Form({ mode }: { mode: Mode }) {
   const params = useSearchParams();
@@ -18,6 +24,22 @@ function Form({ mode }: { mode: Mode }) {
   const config = useResource<Config>("/config");
   const [result, setResult] = useState<Result | null>(null);
   const started = useRef(false);
+  const registering = useRef(false);
+  const emailInput = useRef<HTMLInputElement>(null);
+  const loginLink = useRef<HTMLAnchorElement>(null);
+  const [registration, setRegistration] = useState<Registration | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  useEffect(() => {
+    if (mode !== "login" || !emailInput.current) return;
+    try {
+      const email = sessionStorage.getItem(loginEmailKey);
+      if (email) emailInput.current.value = email;
+      sessionStorage.removeItem(loginEmailKey);
+    } catch { /* Login also works when browser storage is unavailable. */ }
+  }, [mode]);
+  useEffect(() => {
+    if (registration?.status === "verified" && !dialogOpen) loginLink.current?.focus();
+  }, [registration, dialogOpen]);
   useEffect(() => {
     if (mode === "verify-email" && token && !started.current) {
       started.current = true;
@@ -35,6 +57,35 @@ function Form({ mode }: { mode: Mode }) {
   }[mode];
   async function submit(form: HTMLFormElement) {
     const values = Object.fromEntries(new FormData(form));
+    if (mode === "register") {
+      if (registering.current || registration) return;
+      registering.current = true;
+      try {
+        await action.run(async () => {
+          const response = await send<Result>("/auth/register", values);
+          const email = String(values.email).trim();
+          try {
+            sessionStorage.setItem(loginEmailKey, email);
+          } catch { /* Email prefill is optional. */ }
+          if (!response.dev_link || config.data?.dev_mode === false) {
+            setRegistration({ status: "email", email });
+            return;
+          }
+          try {
+            const verificationToken = new URL(response.dev_link, window.location.origin).searchParams.get("token");
+            if (!verificationToken) throw new Error("Missing verification token");
+            await send("/auth/verify", { token: verificationToken });
+            setRegistration({ status: "verified" });
+            setDialogOpen(true);
+          } catch {
+            setRegistration({ status: "manual", link: response.dev_link });
+          }
+        });
+      } finally {
+        registering.current = false;
+      }
+      return;
+    }
     await action.run(async () => {
       if (mode === "login") {
         await send("/auth/login", values);
@@ -43,9 +94,7 @@ function Form({ mode }: { mode: Mode }) {
         router.push(next === "/sell" || next === "/forum/new" || (next && /^\/listings\/[a-zA-Z0-9-]+$/.test(next)) ? next : "/marketplace");
       } else {
         const path =
-          mode === "register"
-            ? "/auth/register"
-            : mode === "verify-email"
+          mode === "verify-email"
               ? "/auth/resend"
               : token
                 ? "/auth/reset"
@@ -59,8 +108,38 @@ function Form({ mode }: { mode: Mode }) {
       }
     });
   }
+  if (registration) {
+    const verified = registration.status === "verified";
+    return <div className="auth-page stack">
+      <h1>{verified ? "Account verified" : registration.status === "manual" ? "Verify your account" : "Check your email"}</h1>
+      {registration.status === "email" && <p className="description" role="status">
+        We sent a verification link to {registration.email}. Open it, then log in.
+      </p>}
+      {registration.status === "manual" && <div className="estimate stack">
+        <ErrorText>Automatic verification failed. Open the verification link below or request a new one.</ErrorText>
+        <p>Demo mode: this link stands in for an email and does not prove mailbox ownership.</p>
+        <Link href={registration.link}>Open development verification link</Link>
+      </div>}
+      {verified && <p>Your account is ready. Log in to continue.</p>}
+      <Link ref={loginLink} className="button primary" href="/login">Go to login</Link>
+      {!verified && <Link href="/verify-email">Resend verification</Link>}
+      {dialogOpen && <Modal aria-labelledby="registration-title" onCancel={() => setDialogOpen(false)}>
+        <div className="stack">
+          <h2 id="registration-title">Account verified</h2>
+          <p>Your account is ready. Log in to continue.</p>
+          <Link className="button primary" href="/login">Go to login</Link>
+          <small className="caption">Demo mode: verification was completed automatically and does not prove mailbox ownership.</small>
+        </div>
+      </Modal>}
+    </div>;
+  }
+  const fieldErrors = { ...action.fields };
+  if (mode === "register" && action.error) {
+    if (/email/i.test(action.error)) fieldErrors.email ??= action.error;
+    if (/username/i.test(action.error)) fieldErrors.username ??= action.error;
+  }
   return (
-    <FieldErrors.Provider value={action.fields}>
+    <FieldErrors.Provider value={fieldErrors}>
     <div className="auth-page stack">
       <h1>{title}</h1>
       {mode === "register" && (
@@ -100,6 +179,7 @@ function Form({ mode }: { mode: Mode }) {
         {!(mode === "reset-password" && token) && (
           <Field label="University email">
             <input
+              ref={emailInput}
               type="email"
               name="email"
               autoComplete="email"
