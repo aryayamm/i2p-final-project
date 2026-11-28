@@ -1173,7 +1173,7 @@ summary {
   border-radius: var(--radius);
 }
 .header {
-  background: var(--surface);
+  background: var(--primary);
   box-shadow: var(--shadow-card);
 }
 .header-search { border-color: var(--control-border); border-radius: var(--radius-pill); }
@@ -1292,12 +1292,60 @@ body { padding-top: 0; }
 .browse-links { display: flex; align-items: center; gap: 8px; margin-right: auto; }
 .header nav .browse-menu-toggle { display: none; }
 .brand-search-row {
-  border-top: 1px solid var(--border);
   gap: clamp(12px, 4vw, 56px);
-  padding-block: 8px;
+  padding-block: 12px 24px;
 }
 .brand-search-row .header-search { flex: 1; }
 .brand-search-row .header-search input { flex: 1; }
+.header { border-bottom: 0; color: var(--surface); }
+.header .wordmark { color: var(--surface); font-size: 32px; }
+.header .wordmark img { height: 44px; }
+.header nav > a,
+.header nav .browse-links > a,
+.header nav .browse-menu-toggle,
+.header nav .notification-menu > button,
+.header nav .profile-menu > button { color: var(--surface); }
+.header nav > a:hover,
+.header nav .browse-links > a:hover,
+.header nav .browse-links > a[aria-current="page"],
+.header nav .browse-menu-toggle:hover,
+.header nav .notification-menu > button:hover,
+.header nav .profile-menu > button:hover { background: var(--primary-dark); color: var(--surface); }
+.header .profile-dropdown, .header .notification-panel { color: var(--text); }
+.header .header-search {
+  border: 0;
+  border-radius: 4px;
+  background: white;
+  padding: 4px 4px 4px 16px;
+  gap: 8px;
+}
+.header .header-search input { color: var(--text); min-height: 40px; }
+.header .header-search-submit {
+  display: grid;
+  place-items: center;
+  flex: 0 0 64px;
+  min-height: 40px;
+  padding: 8px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--primary);
+  color: white;
+}
+.header .header-search-submit:hover { background: var(--primary-dark); }
+.header-deals { position: relative; display: grid; place-items: center; flex: 0 0 48px; height: 48px; color: var(--surface); border-radius: var(--radius); }
+.header-deals:hover { background: var(--primary-dark); }
+.header-deals .count-badge { position: absolute; top: 0; right: 0; background: var(--surface); color: var(--primary-dark); }
+.header :is(a, button):focus-visible { outline: 2px solid var(--surface); outline-offset: 2px; }
+.header .header-search :is(input, button):focus-visible { outline-color: var(--primary-dark); outline-offset: -2px; }
+.header :is(.profile-dropdown, .notification-panel) :is(a, button):focus-visible { outline-color: var(--primary-dark); }
+@media (max-width: 600px) {
+  .header .browse-links.expanded { background: var(--primary); }
+  .brand-search-row { gap: 8px; padding-block: 8px 16px; }
+  .header .wordmark img { height: 32px; }
+  .header .header-search { padding-left: 8px; gap: 4px; }
+  .header .header-search-submit { flex-basis: 40px; }
+  .header-deals { flex-basis: 40px; }
+}
 .market-layout { display: block; max-width: 1264px; }
 .market-layout .listing-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .market-filter-panel {

@@ -111,10 +111,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <SellLink current={path === "/sell"} />
           </div>
           <Notifications inbox={inbox} error={inboxError} verified={!!user?.verified} />
-          <Link title="My deals" className="nav-icon" href="/deals" aria-label={`My deals, ${inbox.count} need action`}
-            aria-current={path === "/deals" ? "page" : undefined}>
-            <Handshake size={20} aria-hidden="true" /><span className="count-badge">{inbox.count}</span>
-          </Link>
           {user ? (
             <div
               className="profile-menu"
@@ -196,17 +192,22 @@ export function Shell({ children }: { children: React.ReactNode }) {
             );
           }}
         >
-          <Search size={18} strokeWidth={1.5} aria-hidden="true" />
           <input
             name="q"
             aria-label="Search listings"
-            placeholder="Search listings"
+            placeholder="Search textbooks, electronics, furniture…"
             maxLength={120}
           />
-          <button type="submit" className="text-button ghost">
-            Search
+          <button type="submit" className="header-search-submit" aria-label="Search">
+            <Search size={22} strokeWidth={1.8} aria-hidden="true" />
           </button>
         </form>
+        <Link title="My deals" className="header-deals" href="/deals"
+          aria-label={`My deals, ${inbox.count} need action`}
+          aria-current={path === "/deals" ? "page" : undefined}>
+          <Handshake size={28} aria-hidden="true" />
+          {inbox.count > 0 && <span className="count-badge">{inbox.count}</span>}
+        </Link>
         </div>
       </header>
       {error && (
