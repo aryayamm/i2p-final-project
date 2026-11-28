@@ -1,5 +1,4 @@
-import { ArrowRight, BadgeCheck, ContactRound, Wallet } from "lucide-react";
-import { SellLink } from "@/components/sell-link";
+import { BadgeCheck, ContactRound, Wallet } from "lucide-react";
 import { LandingHero } from "@/components/landing-hero";
 import { CategoryTiles, FreshListings, WantedStrip } from "@/components/landing-feeds";
 import "./landing.css";
@@ -29,10 +28,6 @@ export default function Home() {
           <article><ContactRound aria-hidden="true" /><h3>Contact details</h3><p>Verified members can request listing and wanted-post contacts. Only the buyer and seller can see their dealâ€™s contact card.</p></article>
           <article><Wallet aria-hidden="true" /><h3>Payment at handoff</h3><p>You arrange payment directly with the other student. AgoraP2P never collects it.</p></article>
         </div>
-      </section>
-      <section className="landing-final">
-        <h2>Have something to pass on?</h2>
-        <SellLink className="button secondary">Sell an item <ArrowRight size={18} aria-hidden="true" /></SellLink>
       </section>
       </div>
     </>

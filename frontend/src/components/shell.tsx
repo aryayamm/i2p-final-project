@@ -27,7 +27,7 @@ export const useSession = () => useContext(Session);
 
 function Wordmark() {
   return (
-    <Link className="wordmark" href="/">
+    <Link className="wordmark" href="/" aria-label="AgoraP2P home">
       <img src="/logo-navbar.png" alt="" />
       <span>AgoraP2P</span>
     </Link>
@@ -39,6 +39,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const logout = useAction();
+  const [browseOpen, setBrowseOpen] = useState(false);
   const [menu, setMenu] = useState(false);
   const [hovered, setHovered] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -95,30 +96,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
         Skip to content
       </a>
       <header className="header">
-        <Wordmark />
-        <form
-          className="header-search"
-          role="search"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const data = new FormData(event.currentTarget);
-            router.push(
-              `/marketplace?q=${encodeURIComponent(String(data.get("q") || ""))}`,
-            );
-          }}
-        >
-          <Search size={18} strokeWidth={1.5} aria-hidden="true" />
-          <input
-            name="q"
-            aria-label="Search listings"
-            placeholder="Search listings"
-            maxLength={120}
-          />
-          <button type="submit" className="text-button ghost">
-            Search
-          </button>
-        </form>
         <nav aria-label="Main navigation">
+          <button className="browse-menu-toggle" aria-expanded={browseOpen} aria-controls="browse-links" onClick={() => setBrowseOpen(!browseOpen)}>Menu</button>
+          <div id="browse-links" className={browseOpen ? "browse-links expanded" : "browse-links"} onClick={() => setBrowseOpen(false)}>
           <Link aria-current={path === "/marketplace" ? "page" : undefined} href="/marketplace">
             Marketplace
           </Link>
@@ -129,11 +109,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
             Buyer forum
           </Link>
           <SellLink current={path === "/sell"} />
-          <Link className="nav-icon" href="/deals" aria-label={`My deals, ${inbox.count} need action`}
+          </div>
+          <Notifications inbox={inbox} error={inboxError} verified={!!user?.verified} />
+          <Link title="My deals" className="nav-icon" href="/deals" aria-label={`My deals, ${inbox.count} need action`}
             aria-current={path === "/deals" ? "page" : undefined}>
             <Handshake size={20} aria-hidden="true" /><span className="count-badge">{inbox.count}</span>
           </Link>
-          <Notifications inbox={inbox} error={inboxError} verified={!!user?.verified} />
           {user ? (
             <div
               className="profile-menu"
@@ -202,6 +183,31 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Link href="/login">Profile</Link>
           )}
         </nav>
+        <div className="brand-search-row">
+        <Wordmark />
+        <form
+          className="header-search"
+          role="search"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const data = new FormData(event.currentTarget);
+            router.push(
+              `/marketplace?q=${encodeURIComponent(String(data.get("q") || ""))}`,
+            );
+          }}
+        >
+          <Search size={18} strokeWidth={1.5} aria-hidden="true" />
+          <input
+            name="q"
+            aria-label="Search listings"
+            placeholder="Search listings"
+            maxLength={120}
+          />
+          <button type="submit" className="text-button ghost">
+            Search
+          </button>
+        </form>
+        </div>
       </header>
       {error && (
         <div className="notice">

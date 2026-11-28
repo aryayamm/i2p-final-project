@@ -16,22 +16,46 @@ function Marketplace() {
   const config = useResource<Config>("/config");
   function change(key: string, value: string) {
     const next = new URLSearchParams(params.toString());
-    next.set(key, value);
+    if (value) next.set(key, value);
+    else next.delete(key);
     if (key !== "page") next.delete("page");
     router.push(`/marketplace?${next.toString()}`);
   }
   return (
     <div className="market-layout">
+      <div className="content">
+        <div className="toolbar">
+          <div>
+            <h1>Listings</h1>
+            <p className="caption">
+              NTHU and NYCU · Arrange payment and pickup externally
+            </p>
+          </div>
+          <div className="row">
+            <button
+              aria-expanded={filtersOpen}
+              aria-controls="listing-filters"
+              onClick={() => setFiltersOpen(!filtersOpen)}
+            >
+              <Filter size={16} strokeWidth={1.5} />
+              Filters
+            </button>
+            <select
+              aria-label="Sort listings"
+              value={params.get("sort") || "newest"}
+              onChange={(e) => change("sort", e.target.value)}
+            >
+              <option value="newest">Newest first</option>
+              <option value="price_low">Price: low to high</option>
+              <option value="price_high">Price: high to low</option>
+              <option value="ending">Ending soonest</option>
+            </select>
+          </div>
+        </div>
       <aside
-        className={`filters ${filtersOpen ? "is-open" : ""}`}
+        id="listing-filters" className="market-filter-panel" hidden={!filtersOpen}
         aria-label="Listing filters"
       >
-        <div className="toolbar">
-          <h2>Filters</h2>
-          <button className="mobile-only" onClick={() => setFiltersOpen(false)}>
-            Close filters
-          </button>
-        </div>
         <form
           key={params.toString()}
           onSubmit={(event) => {
@@ -112,33 +136,13 @@ function Marketplace() {
           </button>
         </form>
       </aside>
-      <div className="content">
-        <div className="toolbar">
-          <div>
-            <h1>Listings</h1>
-            <p className="caption">
-              NTHU and NYCU · Arrange payment and pickup externally
-            </p>
-          </div>
-          <div className="row">
-            <button
-              className="mobile-only"
-              onClick={() => setFiltersOpen(true)}
-            >
-              <Filter size={16} strokeWidth={1.5} />
-              Filters
-            </button>
-            <select
-              aria-label="Sort listings"
-              value={params.get("sort") || "newest"}
-              onChange={(e) => change("sort", e.target.value)}
-            >
-              <option value="newest">Newest first</option>
-              <option value="price_low">Price: low to high</option>
-              <option value="price_high">Price: high to low</option>
-              <option value="ending">Ending soonest</option>
-            </select>
-          </div>
+        <div className="active-filters">
+          {(["category", "condition", "university", "minimum", "maximum"] as const).map(key => {
+            const value = params.get(key);
+            if (!value) return null;
+            const label = key === "minimum" ? "Min NT$" : key === "maximum" ? "Max NT$" : "";
+            return <button key={key} aria-label={`Remove ${key} filter: ${value}`} onClick={() => change(key, "")}>{label}{value} ×</button>;
+          })}
         </div>
         {params.get("q") && (
           <p className="caption">Search: {params.get("q")}</p>

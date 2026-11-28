@@ -115,7 +115,7 @@ export function StatusTag({ status }: { status: string }) {
     <span className={`tag status-${status}`}>{statuses[status] || status}</span>
   );
 }
-export function Countdown({ deadline }: { deadline: string }) {
+export function Countdown({ deadline, compact = false }: { deadline: string; compact?: boolean }) {
   const [remaining, setRemaining] = useState<number | null>(null);
   useEffect(() => {
     const update = () =>
@@ -126,6 +126,11 @@ export function Countdown({ deadline }: { deadline: string }) {
   }, [deadline]);
   if (remaining === null) return <span>Auction</span>;
   const minutes = Math.ceil(remaining / 60000);
+  if (compact) {
+    if (!minutes) return <span>Bidding ended</span>;
+    const left = minutes >= 1440 ? Math.ceil(minutes / 1440) + "d" : minutes >= 60 ? Math.ceil(minutes / 60) + "h" : minutes + "m";
+    return <span>Auction · {left} left</span>;
+  }
   return (
     <span className="inline countdown">
       <Clock size={16} strokeWidth={1.5} />
@@ -219,17 +224,15 @@ export function ListingCard({
           <span className="no-photo">No photo supplied</span>
         )}
       </Link>
+      {listing.status !== "available" ? (
+        <span className={`card-state tag status-${listing.status}`}>
+          {["awaiting_selection", "ended_without_bids"].includes(listing.status) ? "Bidding ended" : listing.status === "reserved" ? "Reserved" : statuses[listing.status] || listing.status}
+        </span>
+      ) : listing.kind === "auction" && listing.ends_at ? (
+        <span className="card-state tag"><Countdown deadline={listing.ends_at} compact /></span>
+      ) : null}
       <div className="listing-copy">
-        <div className="row wrap">
-          <span className="tag">
-            {listing.kind === "auction" && listing.ends_at ? (
-              <Countdown deadline={listing.ends_at} />
-            ) : (
-              "Negotiable"
-            )}
-          </span>
-          <StatusTag status={listing.status} />
-        </div>
+
         <h2>
           <Link href={`/listings/${listing.id}`}>{listing.title}</Link>
         </h2>
@@ -240,10 +243,13 @@ export function ListingCard({
               ? listing.has_bids
                 ? "current bid"
                 : "starting price"
-              : "asking price"}
+              : "Negotiable"}
           </span>
         </p>
-        {!hideSeller && <SellerLine seller={listing.seller} />}
+        {!hideSeller && <div className="card-seller">
+          <Link href={`/profile/${listing.seller.id}`}><Avatar person={listing.seller} /><span>{listing.seller.display_name}</span></Link>
+          <RatingStars rating={listing.seller.ratings.seller} />
+        </div>}
         <p className="caption">
           {listing.condition} · {listing.seller.university}
         </p>

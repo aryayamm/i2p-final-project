@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight, Backpack, Bike, BookOpen, Boxes, CookingPot, Footprints, Gamepad2,
@@ -33,14 +34,20 @@ function FeedState({ label, loading, error, reload }: {
 }
 
 export function CategoryTiles() {
+  const [expanded, setExpanded] = useState(false);
   const config = useResource<Config>("/config");
   return (
     <section className="landing-section">
-      <h2>Browse by category</h2>
+      <div className="landing-section-head">
+        <h2>Browse by category</h2>
+        {(config.data?.categories.length ?? 0) > 4 && <button aria-controls="category-links" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          {expanded ? "Show fewer" : "Show all categories"}
+        </button>}
+      </div>
       {config.loading || config.error ? <FeedState label="categories" {...config} /> :
         config.data?.categories.length ? (
-          <div className="category-tiles">
-            {config.data.categories.map((category) => {
+          <div id="category-links" className="category-tiles">
+            {config.data.categories.slice(0, expanded ? undefined : 4).map((category) => {
               const Icon = categoryIcons[category] ?? Package;
               return <Link key={category} href={{ pathname: "/marketplace", query: { category } }}>
                 <Icon size={20} aria-hidden="true" /><span>{category}</span>
