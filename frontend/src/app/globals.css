@@ -1424,3 +1424,36 @@ body { padding-top: 0; }
 }
 
 .header nav .browse-menu-toggle { background: transparent; border-color: transparent; }
+
+/* Listing detail only: keep shared transaction and profile layouts intact. */
+.listing-detail-page { max-width: 1240px; margin: auto; padding: 28px 32px 48px; }
+.listing-back { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: 16px; }
+.listing-owner-label { color: var(--primary-dark); font-weight: 600; margin-bottom: 16px; }
+.listing-overview { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 40px; align-items: start; }
+.listing-gallery, .listing-summary { min-width: 0; }
+.listing-detail-page h1 { font-family: Inter, system-ui, sans-serif; font-size: clamp(24px, 2.5vw, 34px); line-height: 1.25; overflow-wrap: anywhere; }
+.listing-detail-page h2 { font-size: 18px; margin-bottom: 12px; }
+.listing-summary { gap: 20px; }
+.listing-summary section + section { margin-top: 0; padding-top: 20px; }
+.listing-summary .price { font-size: 26px; line-height: 1.35; }
+.listing-price-note { font-size: 14px; font-weight: 400; display: block; margin-top: 4px; }
+.listing-gallery .gallery-main { height: auto; max-height: 520px; aspect-ratio: 1 / 1; object-fit: contain; }
+.listing-gallery .gallery-empty { height: 280px; background: var(--surface); border: 1px solid var(--border); }
+.listing-summary .next-step { padding: 16px; }
+.listing-summary :is(p, a) { overflow-wrap: anywhere; }
+.listing-description, .listing-activity:not(:empty), .listing-management:not(:empty) { margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--border); }
+.listing-description .description { max-width: 80ch; }
+.listing-detail-page .purchase-queue { padding: 24px; }
+.listing-detail-page .request-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 24px; }
+.listing-detail-page .request-row > button { justify-self: start; }
+.listing-management > section { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.listing-management h2 { flex-basis: 100%; margin-bottom: 0; }
+.listing-detail-page .empty { padding: 20px; }
+@media (max-width: 800px) {
+  .listing-detail-page { padding: 20px 16px 32px; }
+  .listing-overview { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .listing-gallery .gallery-main { max-height: 380px; }
+  .listing-gallery .gallery-empty { height: 180px; }
+  .listing-detail-page .request-row { grid-template-columns: minmax(0, 1fr); }
+  .listing-detail-page .purchase-queue { padding: 16px; }
+}

@@ -8,7 +8,6 @@ import { api, money, send, taipei, useAction, useResource } from "@/lib/api";
 import type { Bid, Listing, Person } from "@/lib/types";
 import {
   BidConfirmation,
-  SellerLine,
   ContactDetails,
   Countdown,
   Identity,
@@ -81,21 +80,12 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
       listing.status === "awaiting_selection");
   const SelectionPanel = listing.kind === "negotiable" ? "details" : "section";
   return (
-    <div className="split">
-      <div className="main-column stack">
-        <Link href="/marketplace">Marketplace</Link>
-        <ErrorText>{result.error}</ErrorText>
-        <div className="stack small-gap">
-          <div className="row wrap">
-            <StatusTag status={listing.status} />
-            {listing.seed_data && <span className="caption">Seed data</span>}
-          </div>
-          <h1>{listing.title}</h1>
-          <SellerLine seller={listing.seller} />
-          <p className="caption">
-            {listing.category} · {listing.condition}
-          </p>
-        </div>
+    <div className="listing-detail-page">
+      <Link className="listing-back" href="/marketplace">← Marketplace</Link>
+      <ErrorText>{result.error}</ErrorText>
+      {own && <div className="listing-owner-label">Your listing</div>}
+      <div className="listing-overview">
+        <div className="listing-gallery">
         <div>
           {listing.images.length ? (
             <>
@@ -123,6 +113,129 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
             <div className="gallery-empty">No photo supplied</div>
           )}
         </div>
+        </div>
+        <div className="listing-summary stack">
+        <div className="stack small-gap">
+          <div className="row wrap">
+            <StatusTag status={listing.status} />
+            {listing.seed_data && <span className="caption">Seed data</span>}
+          </div>
+          <h1>{listing.title}</h1>
+          <p className="caption">
+            {listing.category} · {listing.condition}
+          </p>
+        </div>
+        <section className="stack small-gap">
+          <h2>
+            {listing.kind === "auction" ? "Auction" : "Negotiable listing"}
+          </h2>
+          {listing.kind === "negotiable" ? (
+            <>
+              <p className="price">
+                {money(listing.price)} <span className="listing-price-note">Negotiable</span>
+              </p>
+              <p className="caption">
+                Price, payment, and pickup are arranged externally. Contact the
+                seller to negotiate.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="price">
+                {listing.has_bids ? "Highest bid" : "Starting price"}:{" "}
+                {money(listing.current_price)}
+              </p>
+              <p className="caption">
+                {listing.has_bids && <>Starting price: {money(listing.price)}<br /></>}
+                Minimum increment: {money(listing.minimum_increment!)}
+                <br />
+                Deadline: {taipei(listing.ends_at!)} (Asia/Taipei)
+              </p>
+              <Countdown deadline={listing.ends_at!} />
+              <p>
+                The seller selects a buyer after bidding closes. The highest bid
+                does not guarantee purchase.
+              </p>
+              <p className="caption">
+                False bids can disrupt bidding. University email verification
+                does not guarantee payment ability.
+              </p>
+              {!own &&
+                listing.status === "available" &&
+                (user?.verified ? (
+                  <form
+                    className="stack small-gap"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      setConfirmBid(true);
+                    }}
+                  >
+                    <label className="field">
+                      <span>Your bid (NT$)</span>
+                      <input
+                        type="number"
+                        min={listing.has_bids ? listing.current_price + listing.minimum_increment! : listing.price}
+                        step="1"
+                        required
+                        value={bid}
+                        disabled={action.busy}
+                        aria-invalid={actionName === "bid" && !!action.error}
+                        aria-describedby={actionName === "bid" && action.error ? "minimum-bid bid-error" : "minimum-bid"}
+                        onInvalid={(event) => {
+                          event.preventDefault();
+                          setActionName("bid");
+                          action.setError(event.currentTarget.validationMessage);
+                          event.currentTarget.focus();
+                        }}
+                        onChange={(e) => { setBid(e.target.value); action.setError(""); }}
+                      />
+                    </label>
+                    <p id="minimum-bid" className="caption">Minimum bid: {money(listing.has_bids ? listing.current_price + listing.minimum_increment! : listing.price)}</p>
+                    <button className="accent" disabled={action.busy}>
+                      Place bid
+                    </button>
+                    <div id="bid-error"><ErrorText>{actionName === "bid" && action.error ? Object.values(action.fields).join(" ") || action.error : ""}</ErrorText></div>
+                    <p className="caption">
+                      Contact details are required to bid. <Link href={`/profile/${user.id}#edit-contact`}>Edit profile contact</Link>
+                    </p>
+                  </form>
+                ) : (
+                  <Link className="button primary" href={user ? "/verify-email" : `/login?next=/listings/${id}`}>
+                    {user ? "Verify your university email to bid" : "Log in to bid"}
+                  </Link>
+                ))}
+            </>
+          )}
+        </section>
+        {!own && listing.kind === "negotiable" && listing.status === "available" &&
+          <BuyerRequest key={`${id}:${user?.id}:${listing.request_status}`} listing={listing} reload={result.reload} />}
+        {listing.deal_guidance && <section className="next-step stack small-gap"><h2>{listing.deal_guidance.title}</h2><p>{listing.deal_guidance.message}</p>{listing.deal_guidance.copy_value && <CopyUsername value={listing.deal_guidance.copy_value} />}</section>}
+        <section className="stack small-gap">
+          <h2>Seller</h2>
+          <Identity person={listing.seller} />
+          <p className="caption">{listing.seller.university}</p>
+          <Verification verified={listing.seller.verified} />
+          <RatingStars rating={listing.seller.ratings.seller} />
+          <ContactDetails endpoint={`/listings/${id}/contact`} />
+        </section>
+        {listing.transaction_ids.length > 0 && (
+          <section className="stack small-gap">
+            <h2>My transactions</h2>
+            {listing.transaction_ids.map((tx, index) => (
+              <Link key={tx} href={`/transactions/${tx}`}>
+                View transaction {index + 1}
+              </Link>
+            ))}
+          </section>
+        )}
+        {feedback && (
+          <p className="success" role="status">
+            {feedback}
+          </p>
+        )}
+        </div>
+      </div>
+      <div className="listing-description">
         <section>
           <div className="stack small-gap">
             <h2>Item details</h2>
@@ -138,6 +251,8 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
           </dl>
         </section>
         {listing.estimate && <EstimateView estimate={listing.estimate} editHref={own ? `/sell?listing=${id}` : undefined} />}
+      </div>
+      <div className="listing-activity stack">
         {listing.kind === "auction" && (
           <section className="stack">
             <div>
@@ -192,134 +307,11 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
             </div>}
           </section>
         )}
-      </div>
-      {confirmBid && (
-        <BidConfirmation
-          amount={Number(bid)}
-          busy={action.busy}
-          close={() => setConfirmBid(false)}
-          confirm={() => {
-            setConfirmBid(false);
-            void runAction("bid", async () => {
-              await send(`/listings/${id}/bids`, { amount: Number(bid) });
-              setBid("");
-              setFeedback("Your bid was placed.");
-              result.reload();
-              bids.reload();
-            });
-          }}
-        />
-      )}
-      <aside className="side-column stack">
-        {!own && listing.kind === "negotiable" && listing.status === "available" &&
-          <BuyerRequest key={`${id}:${user?.id}:${listing.request_status}`} listing={listing} reload={result.reload} />}
-        {listing.deal_guidance && <section className="next-step stack small-gap"><h2>{listing.deal_guidance.title}</h2><p>{listing.deal_guidance.message}</p>{listing.deal_guidance.copy_value && <CopyUsername value={listing.deal_guidance.copy_value} />}</section>}
-        <section className="stack small-gap">
-          <h2>
-            {listing.kind === "auction" ? "Auction" : "Negotiable listing"}
-          </h2>
-          {listing.kind === "negotiable" ? (
-            <>
-              <p className="price">
-                Asking price: {money(listing.price)} · Negotiable
-              </p>
-              <p className="caption">
-                Price, payment, and pickup are arranged externally. Contact the
-                seller to negotiate.
-              </p>
-            </>
-          ) : (
-            <>
-              <p className="price">
-                {listing.has_bids ? "Highest bid" : "Starting price"}:{" "}
-                {money(listing.current_price)}
-              </p>
-              <p className="caption">
-                Starting price: {money(listing.price)}
-                <br />
-                Minimum increment: {money(listing.minimum_increment!)}
-                <br />
-                Deadline: {taipei(listing.ends_at!)} (Asia/Taipei)
-              </p>
-              <Countdown deadline={listing.ends_at!} />
-              <p>
-                The seller selects a buyer after bidding closes. The highest bid
-                does not guarantee purchase.
-              </p>
-              <p className="caption">
-                False bids can disrupt bidding. University email verification
-                does not guarantee payment ability.
-              </p>
-              {!own &&
-                listing.status === "available" &&
-                (user?.verified ? (
-                  <form
-                    className="stack small-gap"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      setConfirmBid(true);
-                    }}
-                  >
-                    <label className="field">
-                      <span>Your bid (NT$)</span>
-                      <input
-                        type="number"
-                        min="0"
-                        step="1"
-                        required
-                        value={bid}
-                        disabled={action.busy}
-                        aria-invalid={actionName === "bid" && !!action.error}
-                        aria-describedby={actionName === "bid" && action.error ? "bid-error" : undefined}
-                        onInvalid={(event) => {
-                          event.preventDefault();
-                          setActionName("bid");
-                          action.setError(event.currentTarget.validationMessage);
-                          event.currentTarget.focus();
-                        }}
-                        onChange={(e) => { setBid(e.target.value); action.setError(""); }}
-                      />
-                    </label>
-                    <button className="accent" disabled={action.busy}>
-                      Place bid
-                    </button>
-                    <div id="bid-error"><ErrorText>{actionName === "bid" && action.error ? Object.values(action.fields).join(" ") || action.error : ""}</ErrorText></div>
-                    <p className="caption">
-                      Add your contact information to your Profile before
-                      bidding.
-                    </p>
-                  </form>
-                ) : (
-                  <Link href={user ? "/verify-email" : "/login"}>
-                    Verify your university email to bid
-                  </Link>
-                ))}
-            </>
-          )}
-        </section>
-        <section className="stack small-gap">
-          <h2>Seller</h2>
-          <Identity person={listing.seller} />
-          <p className="caption">{listing.seller.university}</p>
-          <Verification verified={listing.seller.verified} />
-          <RatingStars rating={listing.seller.ratings.seller} />
-          <ContactDetails endpoint={`/listings/${id}/contact`} />
-        </section>
-        {listing.transaction_ids.length > 0 && (
-          <section className="stack small-gap">
-            <h2>My transactions</h2>
-            {listing.transaction_ids.map((tx, index) => (
-              <Link key={tx} href={`/transactions/${tx}`}>
-                View transaction {index + 1}
-              </Link>
-            ))}
-          </section>
-        )}
         {own && listing.kind === "negotiable" && ["available", "reserved", "in_progress"].includes(listing.status) &&
           <SellerRequests key={id} listing={listing} canSelect={canSelect} />}
         {canSelect && (
           <SelectionPanel className="stack">
-            {listing.kind === "negotiable" ? <summary>Select someone who hasn’t requested</summary> : <h2>Select buyer</h2>}
+            {listing.kind === "negotiable" ? <summary>Select by username</summary> : <h2>Select buyer</h2>}
             <p className="caption">
               Agree externally first.{" "}
               {listing.kind === "auction"
@@ -398,6 +390,8 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
             )}
           </SelectionPanel>
         )}
+      </div>
+      <div className="listing-management">
         {own &&
           [
             "available",
@@ -455,12 +449,24 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
               )}
             </section>
           )}
-        {feedback && (
-          <p className="success" role="status">
-            {feedback}
-          </p>
-        )}
-      </aside>
+      </div>
+      {confirmBid && (
+        <BidConfirmation
+          amount={Number(bid)}
+          busy={action.busy}
+          close={() => setConfirmBid(false)}
+          confirm={() => {
+            setConfirmBid(false);
+            void runAction("bid", async () => {
+              await send(`/listings/${id}/bids`, { amount: Number(bid) });
+              setBid("");
+              setFeedback("Your bid was placed.");
+              result.reload();
+              bids.reload();
+            });
+          }}
+        />
+      )}
     </div>
   );
 }
