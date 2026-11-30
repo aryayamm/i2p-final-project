@@ -1,5 +1,5 @@
 "use client";
-import { Suspense, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Filter } from "lucide-react";
 import { useResource } from "@/lib/api";
@@ -12,6 +12,7 @@ function Marketplace() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [allCategories, setAllCategories] = useState(false);
   const [priceError, setPriceError] = useState("");
+  const priceForm = useRef<HTMLFormElement>(null);
   const result = useResource<PageResult<Listing>>(
     `/listings?${params.toString()}`,
   );
@@ -24,6 +25,7 @@ function Marketplace() {
     router.push(`/marketplace?${next.toString()}`, { scroll: false });
   }
   function clearFilters() {
+    priceForm.current?.reset();
     const next = new URLSearchParams(params.toString());
     ["category", "condition", "university", "minimum", "maximum", "page"].forEach(key => next.delete(key));
     setPriceError("");
@@ -67,7 +69,7 @@ function Marketplace() {
           {choices("condition", config.data?.conditions || [], "All conditions")}
         </details>
         <details open className="filter-section"><summary>Price</summary>
-          <form key={`${params.get("minimum")}-${params.get("maximum")}`} onSubmit={event => {
+          <form ref={priceForm} key={`${params.get("minimum")}-${params.get("maximum")}`} onSubmit={event => {
             event.preventDefault();
             const data = new FormData(event.currentTarget);
             const minimum = String(data.get("minimum") || "");
