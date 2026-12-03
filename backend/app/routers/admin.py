@@ -4,10 +4,11 @@ from html import escape
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import aliased
 
+from app.services.activity import METRICS, csv_activity, daily_activity
 from app.core.config import settings
 from app.core.db import get_db
 from app.core.security import optional_user
@@ -27,7 +28,8 @@ def require_staff(user=Depends(optional_user)):
 def page(title, content):
     sections = [("Open", "/admin", ("Open chat reports", "Review report")),
                 ("Reviewed", "/admin/reviewed", ("Reviewed reports",)),
-                ("Stats", "/admin/stats", ("Marketplace stats",))]
+                ("Stats", "/admin/stats", ("Marketplace stats",)),
+                ("Activity", "/admin/activity", ("Daily activity",))]
     tabs = []
     for label, url, titles in sections:
         current = ' aria-current="page"' if title in titles else ""
@@ -49,6 +51,7 @@ nav.tabs{{justify-content:flex-start;margin:1.25rem 0;border-bottom:1px solid #c
 .tabs a{{padding:.6rem .9rem}}.tabs [aria-current]{{font-weight:bold;border-bottom:3px solid #255a55}}
 dl{{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.4rem 1rem}}dd{{margin:0;text-align:right;font-variant-numeric:tabular-nums}}
 .note{{white-space:pre-wrap}}select{{padding:.5rem;margin:0 .5rem;font:inherit}}
+.scroll-table{{overflow-x:auto}}table{{border-collapse:collapse;width:100%}}th,td{{padding:.45rem;text-align:right;border-bottom:1px solid #ccd7d1}}th:first-child{{text-align:left;white-space:nowrap}}
 </style></head><body><main><nav><strong>AgoraP2P · Staff</strong><a href="/marketplace">Marketplace</a></nav>
 <nav class="tabs" aria-label="Staff pages">{''.join(tabs)}</nav><h1>{title}</h1>{content}</main></body></html>""",
         headers={"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"})
@@ -179,3 +182,29 @@ def stats(staff=Depends(require_staff), db=Depends(get_db)):
         ("Completed / all started", rate)])
     moderation = metric_section("Moderation", [("Open reports", pending), ("Reviewed reports", reviewed_count)])
     return page("Marketplace stats", "<p>All-time totals, including demo activity.</p>" + activity + deals + moderation)
+
+
+@router.get("/activity", response_class=HTMLResponse)
+def activity(period: Literal["7", "30"] = "7", staff=Depends(require_staff), db=Depends(get_db)):
+    rows = daily_activity(db, int(period))
+    totals = {metric: sum(counts[metric] for counts in rows.values()) for metric in METRICS}
+    headers = "".join(f'<th scope="col">{metric}</th>' for metric in METRICS)
+    body = []
+    for day, counts in reversed(rows.items()):
+        cells = "".join(f"<td>{counts[metric]}</td>" for metric in METRICS)
+        body.append(f'<tr><th scope="row">{day.isoformat()}</th>{cells}</tr>')
+    links = " · ".join(f'<a href="?period={n}">{n} days</a>' for n in (7, 30))
+    return page("Daily activity", f"""<p>Last {period} days in Taipei, including today so far.
+Counts include demo activity and cover records still in the database.</p>
+<nav aria-label="Report period">{links}<a href="/admin/activity.csv?period={period}">Download CSV</a></nav>
+{metric_section("Period totals", totals.items())}
+<section class="scroll-table"><table><caption>Daily counts, newest first</caption>
+<thead><tr><th scope="col">Date</th>{headers}</tr></thead><tbody>{''.join(body)}</tbody></table></section>""")
+
+
+@router.get("/activity.csv")
+def download_activity(period: Literal["7", "30"] = "7", staff=Depends(require_staff), db=Depends(get_db)):
+    rows = daily_activity(db, int(period))
+    filename = f"agorap2p-activity-{min(rows)}-to-{max(rows)}.csv"
+    return Response(csv_activity(rows), media_type="text/csv",
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})

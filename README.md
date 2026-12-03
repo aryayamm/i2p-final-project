@@ -257,3 +257,4 @@ Use **Reviewed** to find past decisions, filter by resolved or dismissed, and
 read the saved note. **Stats** shows all-time marketplace and report totals.
 The deal completion rate divides completed deals by all started deals, including
 pending, declined, and cancelled deals. With no deals it displays a dash.
+The staff **Activity** tab shows daily totals for the last 7 or 30 Taipei calendar days. Download the same counts as CSV for a class presentation.
