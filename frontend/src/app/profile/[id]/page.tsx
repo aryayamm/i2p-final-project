@@ -81,6 +81,7 @@ function EditProfile({
               upload a photo.
             </p>
           )}
+          <h3>Public profile</h3>
           <Field label="Display name">
             <input
               name="display_name"
@@ -105,6 +106,7 @@ function EditProfile({
               Derived from your university email; cannot be edited.
             </span>
           </Field>
+          <h3>Contact information</h3>
           <div className="form-grid">
             <Field label="Contact method">
               <input
@@ -171,7 +173,7 @@ function ProfileContent({ id }: { id: string }) {
     ? ["Listings", "Wanted", "Transactions", "Reviews"]
     : ["Listings", "Wanted", "Reviews"];
   return (
-    <div className="profile-page stack">
+    <div className="profile-page profile-v21 stack">
       <header className="profile-header">
         <Avatar person={profile} large />
         <div className="stack small-gap">
@@ -185,21 +187,6 @@ function ProfileContent({ id }: { id: string }) {
           </p>
           <Verification verified={profile.verified} />
           {profile.bio && <p className="description">{profile.bio}</p>}
-          <div className="row wrap">
-            <span>Seller</span>
-            <RatingStars rating={profile.ratings.seller} />
-            <span>
-              · {profile.completed_sold} sold · {profile.completed_bought}{" "}
-              bought
-            </span>
-          </div>
-          <div className="row wrap">
-            <span>Buyer</span>
-            <RatingStars rating={profile.ratings.buyer} />
-          </div>
-          <p className="caption">
-            Counts include only exchanges confirmed by both participants.
-          </p>
         </div>
         {own && (
           <button
@@ -211,8 +198,18 @@ function ProfileContent({ id }: { id: string }) {
           </button>
         )}
       </header>
+      <div className="profile-reputation" aria-label="Trading reputation">
+        <div><span className="caption">As a seller</span><RatingStars rating={profile.ratings.seller} /></div>
+        <div><span className="caption">As a buyer</span><RatingStars rating={profile.ratings.buyer} /></div>
+        <div><strong>{profile.completed_sold}</strong><span className="caption">Items sold</span></div>
+        <div><strong>{profile.completed_bought}</strong><span className="caption">Items bought</span></div>
+      </div>
+      <p className="caption">Trade counts include exchanges confirmed by both people.</p>
       {profile.contact_method !== undefined && profile.contact_value !== undefined && (
-        <ContactCard contact={{ method: profile.contact_method, value: profile.contact_value }} />
+        <details className="profile-contact-summary">
+          <summary>{own ? "Your contact details" : "Contact details"}</summary>
+          <ContactCard contact={{ method: profile.contact_method, value: profile.contact_value }} />
+        </details>
       )}
       {saved && (
         <p className="success" role="status">

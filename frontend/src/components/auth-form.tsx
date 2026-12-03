@@ -1,6 +1,7 @@
 "use client";
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { Eye, EyeOff } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { send, useAction, useResource } from "@/lib/api";
 import type { Config } from "@/lib/types";
@@ -28,6 +29,7 @@ function Form({ mode }: { mode: Mode }) {
   const loginLink = useRef<HTMLAnchorElement>(null);
   const [registration, setRegistration] = useState<Registration | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   useEffect(() => {
     if ((mode !== "login" && (mode !== "verify-email" || token)) || !emailInput.current) return;
     try {
@@ -56,7 +58,7 @@ function Form({ mode }: { mode: Mode }) {
   }
   const title = {
     login: "Log in",
-    register: "Register",
+    register: "Create account",
     "verify-email": "Email verification",
     "reset-password": "Password recovery",
   }[mode];
@@ -146,16 +148,11 @@ function Form({ mode }: { mode: Mode }) {
   return (
     <FieldErrors.Provider value={fieldErrors}>
     <div className="auth-page stack">
-      <h1>{title}</h1>
-      {mode === "register" && (
-        <p className="caption">
-          Use an email from{" "}
-          {config.data?.domains.join(", ") ||
-            "a configured NTHU or NYCU domain"}
-          . Verification proves mailbox access, not enrollment or one account
-          per person.
-        </p>
-      )}
+      {mode === "reset-password" && <Link className="recovery-back" href="/login">← Back to login</Link>}
+      <h1>{mode === "login" ? "Welcome back" : mode === "register" ? "Create your account" : mode === "reset-password" ? result ? token ? "Password updated" : "Check your email" : token ? "Choose a new password" : "Forgot your password?" : title}</h1>
+      {mode === "reset-password" && !result && <p className="caption">{token ? "Use at least 10 characters for your new password." : "Enter your university email and we’ll send a link to reset your password if an account exists."}</p>}
+      {mode === "login" && <p className="caption">Log in to your campus marketplace.</p>}
+      {mode === "register" && <p className="caption">Use your NTHU or NYCU email.</p>}
       {mode === "verify-email" && (
         <p>Enter the university email you registered with to request a new verification link.</p>
       )}
@@ -174,7 +171,7 @@ function Form({ mode }: { mode: Mode }) {
           )}
         </div>
       )}
-      <form
+      {!(mode === "reset-password" && result) && <form
         className="stack"
         onSubmit={(event) => {
           event.preventDefault();
@@ -222,12 +219,13 @@ function Form({ mode }: { mode: Mode }) {
         {(mode === "login" ||
           mode === "register" ||
           (mode === "reset-password" && token)) && (
+          <div className="login-password-field">
           <Field
             label={mode === "reset-password" ? "New password" : "Password"}
           >
             <input
               name="password"
-              type="password"
+              type={showPassword ? "text" : "password"}
               required
               minLength={mode === "login" ? 1 : 10}
               maxLength={128}
@@ -235,11 +233,15 @@ function Form({ mode }: { mode: Mode }) {
                 mode === "login" ? "current-password" : "new-password"
               }
             />
+
             {mode !== "login" && (
               <span className="caption">At least 10 characters.</span>
             )}
           </Field>
+          {<button className="password-eye" type="button" aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}</button>}
+          </div>
         )}
+        {mode === "login" && <Link className="login-forgot" href="/reset-password">Forgot password?</Link>}
         <ErrorText>{action.error}</ErrorText>
         <button className="primary" disabled={action.busy}>
           {action.busy
@@ -252,17 +254,19 @@ function Form({ mode }: { mode: Mode }) {
                   : "Send reset link"
                 : title}
         </button>
-      </form>
+      </form>}
       <div className="auth-links">
-        {mode !== "login" && <Link href="/login">Log in</Link>}
+        {mode === "register" && <span>Already have an account? <Link href="/login">Log in</Link></span>}
+        {mode === "verify-email" && <Link href="/login">Log in</Link>}
+        {mode === "reset-password" && result && <Link className={token ? "button primary" : undefined} href="/login">Back to login</Link>}
+        {mode === "reset-password" && result && !token && <button className="text-button" type="button" onClick={() => { setResult(null); action.setError(""); }}>Try another email</button>}
         {mode === "login" && (
           <>
-            <Link href="/register">Register</Link>
-            <Link href="/reset-password">Password recovery</Link>
-            <Link href="/verify-email">Resend verification</Link>
+            <span>New to AgoraP2P? <Link href="/register">Create an account</Link></span>
+            <details className="login-help"><summary>Need to verify your email?</summary><p>If you signed up but haven’t verified your email, <Link href="/verify-email">resend the verification link</Link>.</p></details>
           </>
         )}
-        {mode === "reset-password" && token && (
+        {mode === "reset-password" && token && !result && (
           <Link href="/reset-password">Request a new reset link</Link>
         )}
       </div>

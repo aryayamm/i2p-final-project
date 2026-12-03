@@ -54,6 +54,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     return () => document.removeEventListener("pointerdown", dismiss);
   }, []);
   const path = usePathname();
+  const accountPage = ["/login", "/register", "/reset-password", "/verify-email"].includes(path);
   const [inbox, setInbox] = useState<ActionInbox>({count: 0, items: []});
   const [inboxError, setInboxError] = useState("");
   useEffect(() => {
@@ -95,7 +96,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <a className="skip" href="#content">
         Skip to content
       </a>
-      <header className="header">
+      <div className={accountPage ? "account-shell" : undefined}>
+      {accountPage ? <header className="account-navigation"><Wordmark /><Link href="/marketplace">← Browse marketplace</Link></header> : <header className="header">
         <nav aria-label="Main navigation">
           <button className="browse-menu-toggle" aria-expanded={browseOpen} aria-controls="browse-links" onClick={() => setBrowseOpen(!browseOpen)}>Menu</button>
           <div id="browse-links" className={browseOpen ? "browse-links expanded" : "browse-links"} onClick={() => setBrowseOpen(false)}>
@@ -209,7 +211,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           {inbox.count > 0 && <span className="count-badge">{inbox.count}</span>}
         </Link>
         </div>
-      </header>
+      </header>}
       {error && (
         <div className="notice">
           <p role="alert">{error}</p>
@@ -222,9 +224,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <Link href="/verify-email">Resend verification</Link>
         </div>
       )}
-      {user && <Welcome key={user.id} userId={user.id} />}
+      {user && !accountPage && <Welcome key={user.id} userId={user.id} />}
       <main id="content">{children}</main>
-      <footer className="site-footer">
+      {!accountPage && <footer className="site-footer">
         <div className="site-footer-inner">
           <Wordmark />
           <nav aria-label="Footer navigation">
@@ -234,7 +236,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </nav>
           <p>A student project for NTHU and NYCU. No payments are handled here.</p>
         </div>
-      </footer>
+      </footer>}
+      </div>
     </Session.Provider>
   );
 }

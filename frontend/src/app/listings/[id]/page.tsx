@@ -1,5 +1,6 @@
 "use client";
 import { BuyerRequest, SellerRequests } from "@/components/purchase-requests";
+import { Modal } from "@/components/modal";
 import { CopyUsername } from "@/components/deal-guidance";
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
@@ -36,6 +37,9 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
   };
   const [feedback, setFeedback] = useState("");
   const [photo, setPhoto] = useState(0);
+  const [photoOpen, setPhotoOpen] = useState(false);
+  const [shareMessage, setShareMessage] = useState("");
+  const [shareFallback, setShareFallback] = useState("");
   const [buyer, setBuyer] = useState<Person | null>(null);
   const [username, setUsername] = useState("");
   const [price, setPrice] = useState("");
@@ -81,14 +85,26 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
   const SelectionPanel = listing.kind === "negotiable" ? "details" : "section";
   return (
     <div className="listing-detail-page">
-      <Link className="listing-back" href="/marketplace">← Marketplace</Link>
+      <div className="listing-tools">
+        <Link className="listing-back" href="/marketplace">← Marketplace</Link>
+        <button onClick={async () => {
+          const url = `${window.location.origin}/listings/${encodeURIComponent(id)}`;
+          try { await navigator.clipboard.writeText(url); setShareMessage("Link copied — ready to share."); setShareFallback(""); }
+          catch { setShareMessage("Copy the link below to share this item."); setShareFallback(url); }
+        }}>Copy link</button>
+      </div>
+      {shareMessage && <p className="caption" role="status">{shareMessage}</p>}
+      {shareFallback && <label className="field"><span>Listing link</span><input readOnly value={shareFallback} onFocus={event => event.currentTarget.select()} /></label>}
       <ErrorText>{result.error}</ErrorText>
-      {own && <div className="listing-owner-label">Your listing</div>}
+      {own && <div className="listing-owner-bar"><span className="listing-owner-label">Your listing</span>
+        {(listing.kind === "auction" || ["available", "reserved", "in_progress"].includes(listing.status)) && <a href="#listing-activity">{listing.kind === "auction" ? "View bids ↓" : "View buyer requests ↓"}</a>}
+      </div>}
       <div className="listing-overview">
         <div className="listing-gallery">
         <div>
           {listing.images.length ? (
             <>
+              <button className="listing-photo-open" aria-label="Enlarge item photo" onClick={() => setPhotoOpen(true)}>
               <img
                 className="gallery-main"
                 src={
@@ -96,6 +112,8 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
                 }
                 alt={listing.title}
               />
+              <span className="listing-photo-hint">View larger · {Math.min(photo + 1, listing.images.length)} / {listing.images.length}</span>
+              </button>
               <div className="thumbnails">
                 {listing.images.map((image, index) => (
                   <button
@@ -252,7 +270,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
         </section>
         {listing.estimate && <EstimateView estimate={listing.estimate} editHref={own ? `/sell?listing=${id}` : undefined} />}
       </div>
-      <div className="listing-activity stack">
+      <div id="listing-activity" className="listing-activity stack">
         {listing.kind === "auction" && (
           <section className="stack">
             <div>
@@ -450,6 +468,20 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
             </section>
           )}
       </div>
+      {photoOpen && listing.images.length > 0 && <Modal aria-labelledby="photo-viewer-title" onCancel={() => setPhotoOpen(false)} onKeyDown={event => {
+        if (event.key === "ArrowRight") { event.preventDefault(); setPhoto((Math.min(photo, listing.images.length - 1) + 1) % listing.images.length); }
+        if (event.key === "ArrowLeft") { event.preventDefault(); setPhoto((Math.min(photo, listing.images.length - 1) - 1 + listing.images.length) % listing.images.length); }
+      }}>
+        <div className="listing-photo-viewer">
+          <div className="listing-tools"><h2 id="photo-viewer-title">{listing.title}</h2><button autoFocus onClick={() => setPhotoOpen(false)}>Close</button></div>
+          <img src={listing.images[Math.min(photo, listing.images.length - 1)].url} alt={`${listing.title}, photo ${Math.min(photo + 1, listing.images.length)}`} />
+          <div className="listing-photo-controls">
+            <button disabled={listing.images.length < 2} onClick={() => setPhoto((Math.min(photo, listing.images.length - 1) - 1 + listing.images.length) % listing.images.length)}>Previous photo</button>
+            <span role="status">{Math.min(photo + 1, listing.images.length)} / {listing.images.length}</span>
+            <button disabled={listing.images.length < 2} onClick={() => setPhoto((Math.min(photo, listing.images.length - 1) + 1) % listing.images.length)}>Next photo</button>
+          </div>
+        </div>
+      </Modal>}
       {confirmBid && (
         <BidConfirmation
           amount={Number(bid)}
