@@ -3,7 +3,7 @@ from app.schemas.inputs import Category
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from app.core.config import settings
-from app.routers import auth, listings, transactions, community, media_ai
+from app.routers import auth, listings, transactions, community, media_ai, chat
 
 app = FastAPI(title="AgoraP2P API", version="1.0.0")
 
@@ -33,5 +33,5 @@ def config():
             "conditions": ["New", "Like new", "Good", "Fair"]}
 
 
-for router in (auth.router, listings.router, transactions.router, community.router, media_ai.router):
+for router in (auth.router, listings.router, transactions.router, community.router, media_ai.router, chat.router):
     app.include_router(router)

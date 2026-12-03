@@ -17,14 +17,20 @@ function Forum() {
   const result = useResource<PageResult<Wanted>>(
     `/forum?q=${encodeURIComponent(query)}&page=${page}`,
   );
+  const viewed = params.get("view");
+  const detail = useResource<Wanted>(viewed ? "/forum/"+encodeURIComponent(viewed) : null);
   const { user } = useSession();
+  if (viewed) return <div className="feed"><Link href="/forum">Back to wanted posts</Link>
+    {detail.data ? <WantedPost post={detail.data} expanded reload={detail.reload}/> :
+      <p role="status">{detail.error || "Loading post…"}</p>}
+  </div>;
   return (
     <div className="feed">
       <div className="toolbar">
         <div>
           <h1>Wanted posts</h1>
           <p className="caption">
-            Contact post owners externally to discuss an item.
+            Message a post author to discuss an item.
           </p>
         </div>
         {user?.verified ? (

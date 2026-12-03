@@ -1,4 +1,5 @@
 "use client";
+import { ChatLink } from "@/components/chat";
 import { BuyerRequest, SellerRequests } from "@/components/purchase-requests";
 import { Modal } from "@/components/modal";
 import { CopyUsername } from "@/components/deal-guidance";
@@ -139,6 +140,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
             {listing.seed_data && <span className="caption">Seed data</span>}
           </div>
           <h1>{listing.title}</h1>
+          {user?.verified && !own && listing.status==="available" && <ChatLink target={"listing/"+listing.id}>Message seller</ChatLink>}
           <p className="caption">
             {listing.category} · {listing.condition}
           </p>

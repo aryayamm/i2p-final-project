@@ -183,3 +183,36 @@ class Wanted(Base):
     created_at = Column(DateTime(timezone=True), nullable=False, default=now)
     __table_args__ = (CheckConstraint("status IN ('open','closed')"),
                      CheckConstraint("budget IS NULL OR budget >= 0"))
+
+class ChatThread(Base):
+    __tablename__ = "chat_threads"
+    id = Column(String(36), primary_key=True, default=uid)
+    kind = Column(String(8), nullable=False)
+    source_id = Column(String(36), nullable=False)
+    title = Column(String(120), nullable=False)
+    owner = Column(ForeignKey("users.id"), nullable=False, index=True)
+    guest = Column(ForeignKey("users.id"), nullable=False, index=True)
+    __table_args__ = (UniqueConstraint("kind", "source_id", "guest"),)
+
+
+class ChatMessage(Base):
+    __tablename__ = "chat_messages"
+    id = Column(Integer, primary_key=True)
+    thread = Column(ForeignKey("chat_threads.id"), nullable=False, index=True)
+    sender = Column(ForeignKey("users.id"), nullable=False)
+    body = Column(String(2000), nullable=False)
+    created = Column(DateTime(timezone=True), nullable=False, default=now)
+    seen = Column(Boolean, nullable=False, default=False)
+
+
+class ChatBlock(Base):
+    __tablename__ = "chat_blocks"
+    owner = Column(ForeignKey("users.id"), primary_key=True)
+    other = Column(ForeignKey("users.id"), primary_key=True)
+
+
+class ChatReport(Base):
+    __tablename__ = "chat_reports"
+    thread = Column(ForeignKey("chat_threads.id"), primary_key=True)
+    reporter = Column(ForeignKey("users.id"), primary_key=True)
+    created = Column(DateTime(timezone=True), nullable=False, default=now)

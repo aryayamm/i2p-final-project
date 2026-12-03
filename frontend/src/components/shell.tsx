@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { ChatLauncher } from "./chat";
 import { SellLink } from "./sell-link";
 import { Welcome } from "./getting-started";
 import { Notifications } from "./notifications";
@@ -204,6 +205,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Search size={22} strokeWidth={1.8} aria-hidden="true" />
           </button>
         </form>
+        <ChatLauncher/>
         <Link title="My deals" className="header-deals" href="/deals"
           aria-label={`My deals, ${inbox.count} need action`}
           aria-current={path === "/deals" ? "page" : undefined}>

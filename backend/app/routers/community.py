@@ -52,6 +52,11 @@ def create_wanted(data: WantedInput, user=Depends(verified_user), db=Depends(get
     return wanted_public(db, post, user)
 
 
+@router.get("/forum/{post_id}")
+def get_wanted(post_id: str, user=Depends(optional_user), db=Depends(get_db)):
+    return wanted_public(db, require_record(db, Wanted, post_id), user)
+
+
 @router.put("/forum/{post_id}")
 def edit_wanted(post_id: str, data: WantedInput, user=Depends(verified_user), db=Depends(get_db)):
     post = require_record(db, Wanted, post_id, lock=True)
