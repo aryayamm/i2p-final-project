@@ -23,32 +23,37 @@ function Form({ mode }: { mode: Mode }) {
   const action = useAction();
   const config = useResource<Config>("/config");
   const [result, setResult] = useState<Result | null>(null);
-  const started = useRef(false);
   const registering = useRef(false);
   const emailInput = useRef<HTMLInputElement>(null);
   const loginLink = useRef<HTMLAnchorElement>(null);
   const [registration, setRegistration] = useState<Registration | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   useEffect(() => {
-    if (mode !== "login" || !emailInput.current) return;
+    if ((mode !== "login" && (mode !== "verify-email" || token)) || !emailInput.current) return;
     try {
       const email = sessionStorage.getItem(loginEmailKey);
-      if (email) emailInput.current.value = email;
-      sessionStorage.removeItem(loginEmailKey);
+      if (email && !emailInput.current.value) emailInput.current.value = email;
+      if (mode === "login") sessionStorage.removeItem(loginEmailKey);
     } catch { /* Login also works when browser storage is unavailable. */ }
-  }, [mode]);
+  }, [mode, token]);
   useEffect(() => {
     if (registration?.status === "verified" && !dialogOpen) loginLink.current?.focus();
   }, [registration, dialogOpen]);
-  useEffect(() => {
-    if (mode === "verify-email" && token && !started.current) {
-      started.current = true;
-      void action.run(async () => {
-        setResult(await send<Result>("/auth/verify", { token }));
-        await session.refresh();
-      });
-    }
-  }, [mode, token]); // A single-use verification token must not be submitted twice on rerender.
+  if (mode === "verify-email" && token) {
+    return <div className="auth-page stack">
+      <h1>{result ? "Email verified" : "Verify your email"}</h1>
+      {result ? <p role="status">{result.message}</p> : <>
+        <p>Confirm your university email to finish verification.</p>
+        <button className="primary" disabled={action.busy} onClick={() => void action.run(async () => {
+          setResult(await send<Result>("/auth/verify", { token }));
+          await session.refresh();
+        })}>{action.busy ? "Verifying…" : "Verify my email"}</button>
+        <ErrorText>{action.error}</ErrorText>
+        {action.error && <Link href="/verify-email">Request a new link</Link>}
+      </>}
+      <Link href="/login">Log in</Link>
+    </div>;
+  }
   const title = {
     login: "Log in",
     register: "Register",
@@ -152,7 +157,7 @@ function Form({ mode }: { mode: Mode }) {
         </p>
       )}
       {mode === "verify-email" && (
-        <p>Use your email link to verify, or request a new link below.</p>
+        <p>Enter the university email you registered with to request a new verification link.</p>
       )}
       {result && (
         <div className="stack small-gap" role="status">
@@ -267,7 +272,12 @@ function Form({ mode }: { mode: Mode }) {
 export function AuthForm({ mode }: { mode: Mode }) {
   return (
     <Suspense fallback={<p className="loading" role="status">Loading form…</p>}>
-      <Form mode={mode} />
+      <AuthFormForUrl mode={mode} />
     </Suspense>
   );
+}
+
+function AuthFormForUrl({ mode }: { mode: Mode }) {
+  const params = useSearchParams();
+  return <Form key={mode + ":" + (params.get("token") || "")} mode={mode} />;
 }

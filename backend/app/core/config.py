@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg2://localhost:5432/agorap2p"
     jwt_secret: str
     frontend_url: str = "http://localhost:3000"
+    email_provider: Literal["resend", "brevo"] = "resend"
     email_api_key: str = ""
     email_from: str = ""
     gemini_api_key: str = ""
@@ -33,7 +34,7 @@ class Settings(BaseSettings):
             if not self.frontend_url.startswith("https://"):
                 raise ValueError("Production FRONTEND_URL must use HTTPS.")
             if not self.email_api_key or not self.email_from:
-                raise ValueError("Production requires Resend credentials and a verified sender.")
+                raise ValueError("Production requires email credentials and a verified sender.")
         if self.dev_mode and self.environment == "local":
             if urlparse(self.frontend_url).hostname not in ("localhost", "127.0.0.1"):
                 raise ValueError("Local DEV_MODE requires a localhost frontend.")
