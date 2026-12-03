@@ -46,7 +46,7 @@ def test_access_checked_on_every_route(client, report, role, users, monkeypatch)
         if role == "unverified":
             monkeypatch.setattr(settings, "admin_user_id", users[-1]["id"])
         login(client, role)
-    responses = [client.get(url, follow_redirects=False) for url in ("/admin", path)]
+    responses = [client.get(url, follow_redirects=False) for url in ("/admin", "/admin/reviewed", "/admin/stats", path)]
     responses.append(client.post(path, data={"decision":"resolve", "note":"Reviewed",
                                              "reported_at":created}, follow_redirects=False))
     for response in responses:
@@ -71,3 +71,38 @@ def test_decision_preserves_audit_and_messages(client, report, users, decision):
         assert (action.actor, action.decision, action.note) == (users[2]["id"], decision, "Context reviewed.")
         assert action.reporter == users[1]["id"] and action.created_at
         assert db.query(ChatMessage).count() == 23
+
+
+def test_staff_stats_and_review_history(client, report):
+    from conftest import publish
+    from app.models.entities import Transaction, User
+
+    path, created = report
+    login(client, "seller")
+    listing = publish(client)
+    with SessionLocal.begin() as db:
+        seller = db.query(User).filter_by(username="seller").one()
+        buyer = db.query(User).filter_by(username="buyer").one()
+        for state in ("completed", "declined"):
+            db.add(Transaction(listing_id=listing, buyer_id=buyer.id, seller_id=seller.id,
+                               price=100, status=state))
+    login(client, "other")
+    before = client.get("/admin/stats").text
+    for label, value in [("Registered users", 4), ("Verified users", 3), ("Open reports", 1),
+                         ("Listings marked available", 1), ("Messages sent", 23),
+                         ("Completed / all started", "50.0%")]:
+        assert f"<dt>{label}</dt><dd>{value}</dd>" in before
+    assert client.post(path, data=dict(reported_at=created, decision="dismiss", note="Reviewed <context>"),
+                       follow_redirects=False).status_code == 303
+    history = client.get("/admin/reviewed?decision=dismiss").text
+    assert "Reviewed &lt;context&gt;" in history and "Reviewed by @other" in history
+    assert "msg-22" not in history and "Reviewed &lt;context&gt;" not in client.get("/admin/reviewed?decision=resolve").text
+    after = client.get("/admin/stats").text
+    assert "<dt>Open reports</dt><dd>0</dd>" in after and "<dt>Reviewed reports</dt><dd>1</dd>" in after
+
+
+def test_empty_stats(client, users, monkeypatch):
+    monkeypatch.setattr(settings, "admin_user_id", users[2]["id"])
+    login(client, "other")
+    assert "<dt>Completed / all started</dt><dd>—</dd>" in client.get("/admin/stats").text
+    assert "No reviewed reports" in client.get("/admin/reviewed").text

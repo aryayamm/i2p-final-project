@@ -3,15 +3,15 @@ from datetime import datetime, timedelta, timezone
 from html import escape
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Form, HTTPException
+from fastapi import APIRouter, Depends, Form, HTTPException, Query
 from fastapi.responses import HTMLResponse, RedirectResponse
-from sqlalchemy import case, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import aliased
 
 from app.core.config import settings
 from app.core.db import get_db
 from app.core.security import optional_user
-from app.models.entities import ChatMessage, ChatReport, ChatThread, ModerationAction, User
+from app.models.entities import ChatMessage, ChatReport, ChatThread, Listing, ModerationAction, Transaction, User
 
 router = APIRouter(prefix="/admin", tags=["Report moderation"])
 
@@ -25,8 +25,16 @@ def require_staff(user=Depends(optional_user)):
 
 
 def page(title, content):
+    sections = [("Open", "/admin", ("Open chat reports", "Review report")),
+                ("Reviewed", "/admin/reviewed", ("Reviewed reports",)),
+                ("Stats", "/admin/stats", ("Marketplace stats",))]
+    tabs = []
+    for label, url, titles in sections:
+        current = ' aria-current="page"' if title in titles else ""
+        tabs.append(f'<a href="{url}"{current}>{label}</a>')
     return HTMLResponse(f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>{title} · AgoraP2P</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="same-origin"><title>{title} · AgoraP2P</title>
 <style>
 *{{box-sizing:border-box}}body{{margin:0;background:#f4f6f2;color:#203232;font:16px/1.55 system-ui,sans-serif}}
 main{{max-width:48rem;margin:clamp(1rem,5vw,4rem) auto;padding:0 1rem;overflow-wrap:anywhere}}
@@ -37,8 +45,12 @@ ol{{padding-inline-start:1.4rem}}li{{padding:.55rem 0;border-bottom:1px solid #e
 textarea{{display:block;width:100%;margin:.5rem 0 1rem;padding:.65rem;font:inherit}}
 button{{border:1px solid #255a55;background:#255a55;color:white;border-radius:8px;padding:.65rem 1rem;cursor:pointer}}
 button+button{{background:white;color:#255a55}}:focus-visible{{outline:3px solid #267775;outline-offset:3px}}
+nav.tabs{{justify-content:flex-start;margin:1.25rem 0;border-bottom:1px solid #ccd7d1}}
+.tabs a{{padding:.6rem .9rem}}.tabs [aria-current]{{font-weight:bold;border-bottom:3px solid #255a55}}
+dl{{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.4rem 1rem}}dd{{margin:0;text-align:right;font-variant-numeric:tabular-nums}}
+.note{{white-space:pre-wrap}}select{{padding:.5rem;margin:0 .5rem;font:inherit}}
 </style></head><body><main><nav><strong>AgoraP2P · Staff</strong><a href="/marketplace">Marketplace</a></nav>
-<h1>{title}</h1>{content}</main></body></html>""",
+<nav class="tabs" aria-label="Staff pages">{''.join(tabs)}</nav><h1>{title}</h1>{content}</main></body></html>""",
         headers={"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"})
 
 
@@ -105,3 +117,65 @@ def decide(thread_id: str, reporter_id: str, reported_at: datetime = Form(),
                             actor=staff.id, decision=decision, note=note))
     db.delete(report)
     return RedirectResponse("/admin", status_code=303)
+
+
+@router.get("/reviewed", response_class=HTMLResponse)
+def reviewed(decision: Literal["all", "resolve", "dismiss"] = "all",
+             number: int = Query(1, ge=1, le=100000), staff=Depends(require_staff), db=Depends(get_db)):
+    reporter, actor, target = aliased(User), aliased(User), aliased(User)
+    action = ModerationAction
+    other = case((action.reporter == ChatThread.owner, ChatThread.guest), else_=ChatThread.owner)
+    query = (select(action, ChatThread.title, reporter.username, target.username, actor.username)
+             .join(ChatThread, ChatThread.id == action.thread)
+             .join(reporter, reporter.id == action.reporter).join(target, target.id == other)
+             .join(actor, actor.id == action.actor).order_by(action.created_at.desc(), action.id.desc()))
+    if decision != "all":
+        query = query.where(action.decision == decision)
+    size = 20
+    rows = db.execute(query.offset((number - 1) * size).limit(size + 1)).all()
+    labels = {"all": "All decisions", "resolve": "Resolved", "dismiss": "Dismissed"}
+    options = "".join(f'<option value="{key}" {"selected" if key == decision else ""}>{label}</option>'
+                      for key, label in labels.items())
+    parts = [f'<form method="get"><label>Decision <select name="decision">{options}</select></label>'
+             '<button>Filter</button></form>']
+    for record, title, by, against, reviewer in rows[:size]:
+        parts.append(f"""<article><small>{labels[record.decision]}</small><h2>{escape(title)}</h2>
+<p>@{escape(by)} reported @{escape(against)} · {timestamp(record.reported_at)}</p>
+<p class="note">{escape(record.note)}</p><small>Reviewed by @{escape(reviewer)} · {timestamp(record.created_at)}</small></article>""")
+    if not rows:
+        parts.append("<section>No reviewed reports match this view.</section>")
+    links = []
+    if number > 1:
+        links.append(f'<a href="?decision={decision}&amp;number={number-1}">Newer decisions</a>')
+    if len(rows) > size:
+        links.append(f'<a href="?decision={decision}&amp;number={number+1}">Older decisions</a>')
+    return page("Reviewed reports", "".join(parts) + "<footer>" + "".join(links) + "</footer>")
+
+
+def metric_section(title, values):
+    cells = "".join(f"<dt>{escape(label)}</dt><dd>{escape(str(value))}</dd>" for label, value in values)
+    return f"<section><h2>{title}</h2><dl>{cells}</dl></section>"
+
+
+@router.get("/stats", response_class=HTMLResponse)
+def stats(staff=Depends(require_staff), db=Depends(get_db)):
+    def count(model):
+        return select(func.count()).select_from(model).scalar_subquery()
+
+    accounts, verified, available, threads, messages, pending, reviewed_count = db.execute(select(
+        count(User), select(func.count()).select_from(User).where(User.verified.is_(True)).scalar_subquery(),
+        select(func.count()).select_from(Listing).where(Listing.status == "available").scalar_subquery(),
+        count(ChatThread), count(ChatMessage), count(ChatReport), count(ModerationAction))).one()
+    states = dict(db.execute(select(Transaction.status, func.count()).group_by(Transaction.status)).all())
+    total = sum(states.values())
+    completed = states.get("completed", 0)
+    rate = f"{completed / total:.1%}" if total else "—"
+    activity = metric_section("Marketplace activity", [
+        ("Registered users", accounts), ("Verified users", verified), ("Listings marked available", available),
+        ("Conversations", threads), ("Messages sent", messages)])
+    deals = metric_section("Deals", [("Total started", total), ("Pending", states.get("pending", 0)),
+        ("In progress", states.get("in_progress", 0)), ("Completed", completed),
+        ("Declined", states.get("declined", 0)), ("Cancelled", states.get("cancelled", 0)),
+        ("Completed / all started", rate)])
+    moderation = metric_section("Moderation", [("Open reports", pending), ("Reviewed reports", reviewed_count)])
+    return page("Marketplace stats", "<p>All-time totals, including demo activity.</p>" + activity + deals + moderation)

@@ -252,3 +252,8 @@ Open a report to review its latest 20 messages in chronological order. Resolve o
 dismiss it with a short note. The decision records the report, staff ID and time
 in the same transaction that removes it from the open queue. The participants
 and their messages are unaffected.
+
+Use **Reviewed** to find past decisions, filter by resolved or dismissed, and
+read the saved note. **Stats** shows all-time marketplace and report totals.
+The deal completion rate divides completed deals by all started deals, including
+pending, declined, and cancelled deals. With no deals it displays a dash.
