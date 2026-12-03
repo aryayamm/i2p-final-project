@@ -160,7 +160,7 @@ export function WantedPost({
           : "No budget specified"}
       </p>
       <Identity person={post.owner} />
-      {user?.verified && user.id !== post.owner.id && post.status==="open" && <ChatLink target={"forum/"+post.id}>Message author</ChatLink>}
+      {(!user || user.verified) && user?.id !== post.owner.id && post.status==="open" && <ChatLink target={"forum/"+post.id}>Message author</ChatLink>}
       {post.images.length > 0 && (
         <div className="wanted-images">
           {post.images.map((photo) => (

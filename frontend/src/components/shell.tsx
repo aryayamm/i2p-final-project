@@ -205,7 +205,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Search size={22} strokeWidth={1.8} aria-hidden="true" />
           </button>
         </form>
-        <ChatLauncher/>
+
         <Link title="My deals" className="header-deals" href="/deals"
           aria-label={`My deals, ${inbox.count} need action`}
           aria-current={path === "/deals" ? "page" : undefined}>
@@ -228,6 +228,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       )}
       {user && !accountPage && <Welcome key={user.id} userId={user.id} />}
       <main id="content">{children}</main>
+      {user?.verified && !accountPage && path !== "/messages" && <ChatLauncher key={user.id}/>}
       {!accountPage && <footer className="site-footer">
         <div className="site-footer-inner">
           <Wordmark />

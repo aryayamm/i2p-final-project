@@ -140,7 +140,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
             {listing.seed_data && <span className="caption">Seed data</span>}
           </div>
           <h1>{listing.title}</h1>
-          {user?.verified && !own && listing.status==="available" && <ChatLink target={"listing/"+listing.id}>Message seller</ChatLink>}
+          {(!user || user.verified) && !own && listing.status==="available" && <ChatLink target={"listing/"+listing.id}>Message seller</ChatLink>}
           <p className="caption">
             {listing.category} · {listing.condition}
           </p>

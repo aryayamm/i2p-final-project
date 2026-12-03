@@ -1,11 +1,26 @@
 "use client";
 import Link from "next/link";
-import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import { MessageCircle } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { api, send, useResource } from "@/lib/api";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Minus,
+  X,
+  Send,
+  MessagesSquare,
+} from "lucide-react";
+import { api, ApiError, send } from "@/lib/api";
 import { useSession } from "./shell";
-
+import { Avatar } from "./ui";
+import { Modal } from "./modal";
+import "./chat.css";
 type Summary = {
   id: string;
   title: string;
@@ -33,7 +48,80 @@ type Conversation = {
 };
 const href = (target: string) =>
   "/messages" + (target ? "?chat=" + encodeURIComponent(target) : "");
-
+const login = (next: string) => "/login?next=" + encodeURIComponent(next);
+const current = () =>
+  window.location.pathname + window.location.search + window.location.hash;
+const stamp = (value: string) =>
+  new Date(value).toLocaleTimeString([], {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+function day(value: string) {
+  const date = new Date(value),
+    today = new Date(),
+    yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  if (date.toDateString() === today.toDateString()) return "Today";
+  if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
+  return date.toLocaleDateString();
+}
+function friendly(error: unknown, fallback: string) {
+  if (error instanceof ApiError) {
+    if (error.status === 401) return "Sign in to message sellers.";
+    if (error.status === 403) return "You don’t have access to this chat.";
+    if (error.status === 404 || error.status === 409)
+      return "This conversation isn’t available.";
+    if (error.status === 429) return "Too many requests. Try again shortly.";
+  }
+  return fallback;
+}
+function useFailure() {
+  const router = useRouter();
+  return useCallback(
+    (e: unknown, fallback: string) => {
+      if (e instanceof ApiError && e.status === 401)
+        router.replace(login(current()));
+      return friendly(e, fallback);
+    },
+    [router],
+  );
+}
+function useFeed<T>(path: string | null, delay: number) {
+  const [data, setData] = useState<T | null>(null),
+    [error, setError] = useState("");
+  const [revision, setRevision] = useState(0);
+  const reload = useCallback(() => setRevision((v) => v + 1), []);
+  const fail = useFailure();
+  useEffect(() => {
+    if (!path) return;
+    let alive = true,
+      busy = false;
+    async function refresh() {
+      if (!alive || busy || document.hidden) return;
+      busy = true;
+      try {
+        const value = await api<T>(path!);
+        if (alive) {
+          setData(value);
+          setError("");
+        }
+      } catch (e) {
+        if (alive) setError(fail(e, "Couldn’t load messages. Try again."));
+      } finally {
+        busy = false;
+      }
+    }
+    void refresh();
+    const timer = setInterval(refresh, delay);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [path, delay, revision, fail]);
+  return { data, error, reload };
+}
 export function ChatLink({
   target,
   children,
@@ -41,109 +129,222 @@ export function ChatLink({
   target: string;
   children: React.ReactNode;
 }) {
+  const { user } = useSession(),
+    path = usePathname(),
+    router = useRouter();
   return (
     <Link
-      className="button"
-      href={href(target)}
-      onClick={(event) => {
-        if (
-          window.innerWidth >= 768 &&
-          !event.ctrlKey &&
-          !event.metaKey &&
-          !event.shiftKey
-        ) {
-          event.preventDefault();
+      className="button primary chat-action"
+      href={
+        user
+          ? href(target)
+          : login(
+              target.startsWith("forum/")
+                ? "/forum?view=" + target.slice(6)
+                : path,
+            )
+      }
+      onClick={(e) => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        if (!user) router.push(login(current()));
+        else
           window.dispatchEvent(
             new CustomEvent("open-chat", { detail: target }),
           );
-        }
       }}
     >
       {children}
     </Link>
   );
 }
-
-function useInbox(enabled: boolean) {
-  const inbox = useResource<Summary[]>(enabled ? "/chat" : null);
-  useEffect(() => {
-    if (!enabled) return;
-    const refresh = () => {
-      if (!document.hidden) inbox.reload();
-    };
-    const timer = setInterval(refresh, 8000);
-    window.addEventListener("chat-updated", refresh);
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener("chat-updated", refresh);
-    };
-  }, [enabled, inbox.reload]);
-  return inbox;
+function Face({ name }: { name: string }) {
+  return <Avatar person={{ display_name: name, avatar_thumbnail_url: null }} />;
 }
-
-function ConversationView({
+function Loading() {
+  return (
+    <div className="chat-loading" role="status" aria-label="Loading messages">
+      <i />
+      <i />
+      <i />
+    </div>
+  );
+}
+function Notice({ message, retry }: { message: string; retry: () => void }) {
+  return (
+    <div className="chat-notice" role="status">
+      {message} <button onClick={retry}>Retry</button>
+    </div>
+  );
+}
+function Inbox({
+  feed,
+  select,
+}: {
+  feed: ReturnType<typeof useFeed<Summary[]>>;
+  select: (s: string) => void;
+}) {
+  return (
+    <div className="chat-list">
+      {feed.error && <Notice message={feed.error} retry={feed.reload} />}
+      {!feed.data && !feed.error && <Loading />}
+      {feed.data?.length === 0 && (
+        <p>
+          Your conversations will appear here when you message someone about an
+          item.
+        </p>
+      )}
+      {feed.data?.map((r) => (
+        <button
+          className="chat-row"
+          key={r.id}
+          onClick={() => select("thread/" + r.id)}
+        >
+          <Face name={r.person} />
+          <span>
+            <strong>{r.person}</strong>
+            <span>{r.title}</span>
+            <small>{r.latest}</small>
+          </span>
+          <span>
+            <small>{stamp(r.created)}</small>
+            {r.unread > 0 && (
+              <b className="chat-dot" aria-label={r.unread + " unread"} />
+            )}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+function Thread({
   target,
-  owner,
+  changed,
+  controls,
 }: {
   target: string;
-  owner: string;
+  changed: () => void;
+  controls?: React.ReactNode;
 }) {
-  const chat = useResource<Conversation>("/chat/" + target);
-  const data = chat.data;
-  const draftKey = "chat-draft:" + owner + ":" + target;
-  const [draft, setDraft] = useState("");
-  const [older, setOlder] = useState<Message[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState("");
-  const [exhausted, setExhausted] = useState(false);
-  const lock = useRef(false);
-  const history = useRef<HTMLDivElement>(null);
-  const bottom = useRef(true);
+  const { user } = useSession();
+  const feed = useFeed<Conversation>("/chat/" + target, 4000),
+    data = feed.data;
+  const fail = useFailure();
+  const [draft, setDraft] = useState(""),
+    [older, setOlder] = useState<Message[]>([]),
+    [end, setEnd] = useState(false);
+  const [busy, setBusy] = useState(false),
+    lock = useRef(false);
+  const [problem, setProblem] = useState<{
+    message: string;
+    retry: () => void;
+  } | null>(null);
+  const [action, setAction] = useState<"block" | "report" | null>(null),
+    [notice, setNotice] = useState("");
+  const [jump, setJump] = useState(false);
+  const box = useRef<HTMLDivElement>(null),
+    input = useRef<HTMLTextAreaElement>(null),
+    bottom = useRef(true);
+  const previous = useRef<number | undefined>(undefined);
+  const draftKey = "chat-draft:" + user?.id + ":" + target;
   useEffect(() => {
-    setDraft(sessionStorage.getItem(draftKey) || "");
+    try {
+      setDraft(sessionStorage.getItem(draftKey) || "");
+    } catch {}
   }, [draftKey]);
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (!document.hidden) chat.reload();
-    }, 4000);
-    return () => clearInterval(timer);
-  }, [chat.reload]);
-  const last = data?.messages.at(-1)?.id;
-  useEffect(() => {
-    if (bottom.current && history.current)
-      history.current.scrollTop = history.current.scrollHeight;
-  }, [last]);
+  function write(value: string) {
+    setDraft(value);
+    try {
+      if (value) sessionStorage.setItem(draftKey, value);
+      else sessionStorage.removeItem(draftKey);
+    } catch {}
+  }
+  useLayoutEffect(() => {
+    const el = input.current;
+    if (el) {
+      el.style.height = "auto";
+      el.style.height = Math.min(el.scrollHeight, 96) + "px";
+    }
+  }, [draft, !!data]);
+  const latest = data?.messages.at(-1)?.id;
+  function scrollDown() {
+    if (box.current) box.current.scrollTop = box.current.scrollHeight;
+    bottom.current = true;
+    setJump(false);
+  }
+  useLayoutEffect(() => {
+    if (bottom.current) scrollDown();
+    else if (previous.current !== undefined && latest !== previous.current)
+      setJump(true);
+    previous.current = latest;
+  }, [latest]);
   useEffect(() => {
     if (data?.id && !document.hidden && data.messages.some((m) => m.unread)) {
-      void send("/chat/thread/" + data.id + "/read/" + last)
-        .then(() => window.dispatchEvent(new Event("chat-updated")))
-        .catch(() => {});
+      let active = true;
+      const mark = () =>
+        send("/chat/thread/" + data.id + "/read/" + latest)
+          .then(changed)
+          .catch((e) => {
+            if (active)
+              setProblem({
+                message: fail(e, "Couldn’t update unread messages."),
+                retry: feed.reload,
+              });
+          });
+      void mark();
+      return () => {
+        active = false;
+      };
     }
-  }, [data, last]);
-  async function perform(fn: () => Promise<void>) {
+  }, [data, latest, changed, fail, feed.reload]);
+  async function perform(operation: () => Promise<void>, fallback: string) {
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
-    setFeedback("");
+    setProblem(null);
     try {
-      await fn();
+      await operation();
     } catch (e) {
-      setFeedback((e as Error).message);
+      setProblem({
+        message: fail(e, fallback),
+        retry: () => void perform(operation, fallback),
+      });
     } finally {
       lock.current = false;
       setBusy(false);
     }
   }
+  function submit() {
+    const body = draft.trim();
+    if (!body || lock.current) return;
+    void perform(async () => {
+      await send("/chat/" + target, { body });
+      write("");
+      bottom.current = true;
+      feed.reload();
+      changed();
+    }, "Couldn’t send. Tap to retry.");
+  }
   if (!data)
-    return <p role="status">{chat.error || "Loading conversation…"}</p>;
+    return (
+      <>
+        {controls}
+        {feed.error ? (
+          <Notice message={feed.error} retry={feed.reload} />
+        ) : (
+          <Loading />
+        )}
+      </>
+    );
   const messages = [
     ...new Map([...older, ...data.messages].map((m) => [m.id, m])).values(),
   ].sort((a, b) => a.id - b.id);
   return (
-    <div className="chat-conversation stack">
-      <header>
-        <strong>{data.person}</strong>
+    <section className="chat-thread">
+      <header className="chat-head">
+        <Face name={data.person} />
         <div>
+          <strong>{data.person}</strong>
           <Link
             href={
               data.kind === "listing"
@@ -152,209 +353,295 @@ function ConversationView({
             }
           >
             {data.title}
-          </Link>{" "}
-          · {data.status}
+          </Link>
         </div>
+        {controls}
       </header>
       <div
         className="chat-history"
-        ref={history}
+        ref={box}
         onScroll={(e) => {
           const el = e.currentTarget;
           bottom.current =
-            el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+            el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+          if (bottom.current) setJump(false);
         }}
       >
-        {messages.length >= 50 && !exhausted && (
+        {messages.length >= 50 && !end && (
           <button
             disabled={busy}
             onClick={() =>
               void perform(async () => {
+                const h = box.current?.scrollHeight || 0;
                 const page = await api<Conversation>(
                   "/chat/" + target + "?before=" + messages[0].id,
                 );
                 setOlder([...page.messages, ...messages]);
-                setExhausted(page.messages.length < 50);
-              })
+                setEnd(page.messages.length < 50);
+                requestAnimationFrame(() => {
+                  if (box.current)
+                    box.current.scrollTop += box.current.scrollHeight - h;
+                });
+              }, "Couldn’t load earlier messages.")
             }
           >
             Earlier messages
           </button>
         )}
-        {messages.map((m) => (
-          <div key={m.id} className={"chat-bubble" + (m.mine ? " mine" : "")}>
-            <span>{m.body}</span>
-            <small>{new Date(m.created).toLocaleString()}</small>
+        {!messages.length && (
+          <div className="chat-empty">
+            <MessagesSquare />
+            <p>Say hi and ask about the item.</p>
+            {!data.blocked &&
+              ["Is this still available?", "Can we meet on campus?"].map(
+                (s) => (
+                  <button
+                    key={s}
+                    onClick={() => {
+                      write(s);
+                      input.current?.focus();
+                    }}
+                  >
+                    {s}
+                  </button>
+                ),
+              )}
           </div>
-        ))}
+        )}
+        {messages.map((m, i) => {
+          const label = day(m.created),
+            next = messages[i + 1],
+            last = !next || next.mine !== m.mine || day(next.created) !== label;
+          return (
+            <div key={m.id}>
+              {(!i || day(messages[i - 1].created) !== label) && (
+                <div className="chat-date">{label}</div>
+              )}
+              <div
+                className={
+                  "chat-line" + (m.mine ? " mine" : "") + (last ? " last" : "")
+                }
+              >
+                {!m.mine && last && <Face name={data.person} />}
+                <div className="chat-bubble">{m.body}</div>
+              </div>
+              {last && (
+                <small className={"chat-time" + (m.mine ? " mine" : "")}>
+                  {m.mine ? "Sent · " : ""}
+                  {stamp(m.created)}
+                </small>
+              )}
+            </div>
+          );
+        })}
       </div>
+      {jump && (
+        <button className="chat-jump" onClick={scrollDown}>
+          New messages ↓
+        </button>
+      )}
+      {feed.error && <Notice message={feed.error} retry={feed.reload} />}
       {data.blocked ? (
         <p>Messaging is blocked.</p>
       ) : (
         <form
-          className="stack"
+          className="chat-compose"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!draft.trim()) return;
-            void perform(async () => {
-              await send("/chat/" + target, { body: draft.trim() });
-              setDraft("");
-              sessionStorage.removeItem(draftKey);
-              bottom.current = true;
-              chat.reload();
-              window.dispatchEvent(new Event("chat-updated"));
-            });
+            submit();
           }}
         >
           <textarea
-            aria-label="Message"
-            placeholder="Write a message"
-            required
+            rows={1}
+            ref={input}
             maxLength={2000}
-            disabled={busy}
+            aria-label="Message"
+            placeholder="Write a message…"
             value={draft}
+            disabled={busy}
             onChange={(e) => {
-              setDraft(e.target.value);
-              sessionStorage.setItem(draftKey, e.target.value);
+              write(e.target.value);
+              setProblem(null);
+            }}
+            onKeyDown={(e) => {
+              if (
+                e.key === "Enter" &&
+                !e.shiftKey &&
+                !e.nativeEvent.isComposing
+              ) {
+                e.preventDefault();
+                submit();
+              }
             }}
           />
-          <button className="primary" disabled={busy || !draft.trim()}>
-            Send
+          <button
+            aria-label="Send message"
+            className="primary chat-action"
+            disabled={busy || !draft.trim()}
+          >
+            <Send size={18} />
           </button>
+          {draft.length >= 1800 && <small>{draft.length}/2000</small>}
         </form>
       )}
+      {problem && <Notice message={problem.message} retry={problem.retry} />}
+      {notice && <small role="status">{notice}</small>}
       {data.id && (
-        <details>
+        <details className="chat-options">
           <summary>Conversation options</summary>
-          {(["block", "report"] as const).map((action) => (
+          {(["block", "report"] as const).map((a) => (
             <button
-              key={action}
-              disabled={busy || (action === "block" && data.blocked)}
-              onClick={() => {
-                if (
-                  !window.confirm(
-                    action === "block"
-                      ? "Block messages between you and this person?"
-                      : "Report this conversation?",
-                  )
-                )
-                  return;
-                void perform(async () => {
-                  await send("/chat/thread/" + data.id + "/" + action);
-                  setFeedback(
-                    action === "block" ? "User blocked." : "Report recorded.",
-                  );
-                  chat.reload();
-                });
-              }}
+              key={a}
+              disabled={busy || (a === "block" && data.blocked)}
+              onClick={() => setAction(a)}
             >
-              {action === "block" ? "Block user" : "Report conversation"}
+              {a === "block" ? "Block user" : "Report conversation"}
             </button>
           ))}
         </details>
       )}
-      {(feedback || chat.error) && (
-        <p role="status">{feedback || chat.error}</p>
+      {action && (
+        <Modal aria-label="Confirm action" onCancel={() => setAction(null)}>
+          <p>
+            {action === "block"
+              ? "Block messages between you and this person?"
+              : "Report this conversation?"}
+          </p>
+          <button onClick={() => setAction(null)}>Cancel</button>
+          <button
+            className="primary"
+            onClick={() => {
+              const a = action;
+              setAction(null);
+              void perform(async () => {
+                await send("/chat/thread/" + data.id + "/" + a);
+                setNotice(a === "block" ? "User blocked." : "Report recorded.");
+                feed.reload();
+              }, "Couldn’t save this action.");
+            }}
+          >
+            Confirm
+          </button>
+        </Modal>
       )}
-    </div>
+    </section>
   );
 }
-
-function InboxList({
-  rows,
-  select,
-}: {
-  rows: Summary[];
-  select: (s: string) => void;
-}) {
-  return (
-    <div className="chat-list">
-      {rows.length === 0 && <p>No conversations yet.</p>}
-      {rows.map((r) => (
-        <button key={r.id} onClick={() => select("thread/" + r.id)}>
-          <strong>
-            {r.person} {r.unread > 0 && <span>({r.unread} unread)</span>}
-          </strong>
-          <span>{r.title}</span>
-          <small>
-            {r.latest} · {new Date(r.created).toLocaleDateString()}
-          </small>
-        </button>
-      ))}
-    </div>
-  );
-}
-
 export function ChatLauncher() {
-  const { user } = useSession();
-  const inbox = useInbox(!!user?.verified);
-  const router = useRouter();
-  const path = usePathname();
-  const [target, setTarget] = useState<string | null>(null);
+  const feed = useFeed<Summary[]>("/chat", 8000);
+  const [open, setOpen] = useState(false),
+    [target, setTarget] = useState("");
+  const [closing, setClosing] = useState(false);
+  const panel = useRef<HTMLElement>(null),
+    pill = useRef<HTMLButtonElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
-    setTarget(null);
-  }, [path, user?.id]);
-  useEffect(() => {
-    const open = (event: Event) =>
-      setTarget((event as CustomEvent<string>).detail);
-    window.addEventListener("open-chat", open);
-    return () => window.removeEventListener("open-chat", open);
+    const start = (e: Event) => {
+      setTarget((e as CustomEvent<string>).detail);
+      setOpen(true);
+    };
+    window.addEventListener("open-chat", start);
+    return () => {
+      window.removeEventListener("open-chat", start);
+      if (timer.current) clearTimeout(timer.current);
+    };
   }, []);
-  if (!user?.verified) return null;
-  const count = inbox.data?.reduce((sum, row) => sum + row.unread, 0) || 0;
-  return (
-    <>
-      <button
-        title="Messages"
-        aria-label={`Messages, ${count} unread`}
-        className="header-deals"
-        onClick={() => {
-          if (window.innerWidth < 768 || path === "/messages")
-            router.push("/messages");
-          else setTarget(target === null ? "" : null);
-        }}
-      >
-        <MessageCircle />
-        {count > 0 && <span className="count-badge">{count}</span>}
+  useEffect(() => {
+    if (open) panel.current?.focus();
+  }, [open, target]);
+  function hide(close = false) {
+    setClosing(true);
+    timer.current = setTimeout(
+      () => {
+        setOpen(false);
+        setClosing(false);
+        if (close) setTarget("");
+        requestAnimationFrame(() => pill.current?.focus());
+      },
+      matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 140,
+    );
+  }
+  const count = feed.data?.reduce((n, r) => n + r.unread, 0) || 0;
+  const controls = (
+    <div className="chat-tools">
+      {target && (
+        <button aria-label="Conversation list" onClick={() => setTarget("")}>
+          <ArrowLeft />
+        </button>
+      )}
+      <button aria-label="Minimize chat" onClick={() => hide()}>
+        <Minus />
       </button>
-      {target !== null && (
-        <aside className="chat-popup" aria-label="Chat">
-          <div className="row">
-            <button onClick={() => setTarget("")}>Inbox</button>
-            <Link href={href(target)} onClick={() => setTarget(null)}>
-              Expand
-            </Link>
-            <button aria-label="Close chat" onClick={() => setTarget(null)}>
-              Close
-            </button>
-          </div>
+      <Link aria-label="Expand chat" href={href(target)}>
+        <ArrowUpRight />
+      </Link>
+      <button aria-label="Close chat" onClick={() => hide(true)}>
+        <X />
+      </button>
+    </div>
+  );
+  return (
+    <div className="chat-dock">
+      {open ? (
+        <aside
+          role="dialog"
+          aria-label="Chats"
+          tabIndex={-1}
+          ref={panel}
+          className={"chat-panel" + (closing ? " closing" : "")}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && !e.defaultPrevented) {
+              e.stopPropagation();
+              hide();
+            }
+          }}
+        >
           {target ? (
-            <ConversationView
-              key={user.id + target}
+            <Thread
+              key={target}
               target={target}
-              owner={user.id}
+              changed={feed.reload}
+              controls={controls}
             />
-          ) : inbox.error ? (
-            <p>{inbox.error}</p>
           ) : (
-            inbox.data && <InboxList rows={inbox.data} select={setTarget} />
+            <>
+              <header className="chat-head">
+                <strong>Chats</strong>
+                {controls}
+              </header>
+              <Inbox feed={feed} select={setTarget} />
+            </>
           )}
         </aside>
+      ) : (
+        <button
+          ref={pill}
+          className="primary chat-action chat-pill"
+          onClick={() => setOpen(true)}
+        >
+          <MessagesSquare size={20} />
+          Chats
+          {count > 0 && <span aria-label={count + " unread"}>{count}</span>}
+        </button>
       )}
-    </>
+    </div>
   );
 }
-
 export function MessagesPage() {
-  const { user, loading } = useSession();
-  const target = useSearchParams().get("chat") || "";
-  const router = useRouter();
-  const inbox = useInbox(!!user?.verified);
-  if (loading) return <p>Loading messages…</p>;
-  if (!user?.verified)
+  const { user, loading } = useSession(),
+    params = useSearchParams(),
+    router = useRouter();
+  const target = params.get("chat") || "",
+    feed = useFeed<Summary[]>(user?.verified ? "/chat" : null, 8000);
+  useEffect(() => {
+    if (!loading && !user) router.replace(login(current()));
+  }, [loading, user, router]);
+  if (!user)
+    return <p role="status">{loading ? "Loading…" : "Opening sign in…"}</p>;
+  if (!user.verified)
     return (
-      <Link href={user ? "/verify-email" : "/login"}>
-        {user ? "Verify your email" : "Log in"} to open Messages
+      <Link href="/verify-email">
+        Verify your university email to use Messages
       </Link>
     );
   return (
@@ -362,24 +649,28 @@ export function MessagesPage() {
       <h1>Messages</h1>
       <div className={"chat-layout" + (target ? " selected" : "")}>
         <aside>
-          {inbox.error && <p>{inbox.error}</p>}
-          {inbox.data && (
-            <InboxList rows={inbox.data} select={(s) => router.push(href(s))} />
-          )}
+          <Inbox feed={feed} select={(id) => router.push(href(id))} />
         </aside>
-        {target &&
-          /^(listing|forum|deal|thread)\/[a-zA-Z0-9-]+$/.test(target) && (
-            <div>
-              <Link className="chat-back" href="/messages">
-                Back to inbox
-              </Link>
-              <ConversationView
+        <div className="chat-detail">
+          {target && (
+            <Link className="chat-back" href="/messages">
+              ← Inbox
+            </Link>
+          )}
+          {target ? (
+            /^(listing|forum|deal|thread)\/[a-zA-Z0-9-]+$/.test(target) ? (
+              <Thread
                 key={user.id + target}
                 target={target}
-                owner={user.id}
+                changed={feed.reload}
               />
-            </div>
+            ) : (
+              <p>This conversation isn’t available.</p>
+            )
+          ) : (
+            <p>Select a conversation to read your messages.</p>
           )}
+        </div>
       </div>
     </section>
   );
