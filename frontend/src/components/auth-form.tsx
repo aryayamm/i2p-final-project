@@ -98,7 +98,7 @@ function Form({ mode }: { mode: Mode }) {
         await send("/auth/login", values);
         await session.refresh();
         const next = params.get("next");
-        router.push(next === "/sell" || next === "/forum/new" || (next && /^\/(?:messages|forum|marketplace|profile\/[a-zA-Z0-9-]+|listings\/[a-zA-Z0-9-]+)(?:\?[^#\\]*)?(?:#[^\\]*)?$/.test(next)) ? next : "/marketplace");
+        router.push(next === "/admin" || next === "/sell" || next === "/forum/new" || (next && /^\/(?:messages|forum|marketplace|profile\/[a-zA-Z0-9-]+|listings\/[a-zA-Z0-9-]+)(?:\?[^#\\]*)?(?:#[^\\]*)?$/.test(next)) ? next : "/marketplace");
       } else {
         const path =
           mode === "verify-email"

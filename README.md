@@ -239,3 +239,16 @@ Tests refuse database names without an `_test` suffix and truncate that database
 - Browser checks: registered a labeled demo user, opened DEV verification link, logged in, saved Profile contact details, published/found a negotiable listing, observed Gemini-unavailable without blocking publication, matched/selected a buyer, accepted as buyer, confirmed as both participants, submitted a seller review, and created/edited/closed a wanted post. Published a short-deadline auction, placed a bid, waited for its real deadline, observed Awaiting seller selection, selected the bidder at their recorded highest bid, accepted, and confirmed completion as both participants. Desktop (1280px) and mobile (390px) layouts had no horizontal overflow; mobile filters opened, applied a category, and returned the matching listing.
 
 Provider tests use mocks or deliberately missing credentials; they do not establish that any live external service works. Browser checks are manual tool-driven checks against the running local app, not a retained Playwright test suite.
+
+## Staff report review
+
+Sign in with your verified staff account and open `/admin`. Set `ADMIN_USER_ID` in the
+backend service environment to the existing verified account’s immutable user ID.
+Use the ID from that environment’s database. An empty setting denies staff access.
+The web server proxies the page to FastAPI using the normal session cookie.
+
+Apply Alembic migration `a109_moderation_actions` before enabling the page.
+Open a report to review its latest 20 messages in chronological order. Resolve or
+dismiss it with a short note. The decision records the report, staff ID and time
+in the same transaction that removes it from the open queue. The participants
+and their messages are unaffected.

@@ -3,6 +3,10 @@ const config: NextConfig = {
   async rewrites() {
     return [
       {
+        source: "/admin/:path*",
+        destination: `${process.env.API_ORIGIN || "http://127.0.0.1:8000"}/admin/:path*`,
+      },
+      {
         source: "/api/:path*",
         destination: `${process.env.API_ORIGIN || "http://127.0.0.1:8000"}/:path*`,
       },

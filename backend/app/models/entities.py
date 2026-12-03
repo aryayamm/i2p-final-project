@@ -216,3 +216,17 @@ class ChatReport(Base):
     thread = Column(ForeignKey("chat_threads.id"), primary_key=True)
     reporter = Column(ForeignKey("users.id"), primary_key=True)
     created = Column(DateTime(timezone=True), nullable=False, default=now)
+
+
+class ModerationAction(Base):
+    __tablename__ = "moderation_actions"
+    id = Column(String(36), primary_key=True, default=uid)
+    thread = Column(ForeignKey("chat_threads.id"), nullable=False)
+    reporter = Column(ForeignKey("users.id"), nullable=False)
+    reported_at = Column(DateTime(timezone=True), nullable=False)
+    actor = Column(ForeignKey("users.id"), nullable=False)
+    decision = Column(String(8), nullable=False)
+    note = Column(String(500), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=now)
+    __table_args__ = (UniqueConstraint("thread", "reporter", "reported_at"),
+                      CheckConstraint("decision IN ('resolve','dismiss')"))

@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg2://localhost:5432/agorap2p"
     jwt_secret: str
     frontend_url: str = "http://localhost:3000"
+    admin_user_id: str = ""
     email_provider: Literal["resend", "brevo"] = "resend"
     email_api_key: str = ""
     email_from: str = ""
