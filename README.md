@@ -2,7 +2,7 @@
 
 I2P final project — Arya, Andrew, and Isaiah.
 
-A working classroom MVP for NTHU and NYCU: negotiable listings, seller-selected auctions, wanted posts, externally arranged exchanges, and two-party completion/reviews. No payment collection or messaging.
+A working classroom MVP for NTHU and NYCU: negotiable listings, seller-selected auctions, wanted posts, in-app messaging, and two-party completion/reviews. Payment and pickup are arranged between students.
 
 ## Run locally first (or not, idk)
 
