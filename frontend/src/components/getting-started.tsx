@@ -3,6 +3,7 @@ import { Modal } from "./modal";
 import { useEffect, useState } from "react";
 import { Search, Phone, UserCheck, Check, Star } from "lucide-react";
 import Link from "next/link";
+import styles from "./guide.module.css";
 export const slides = [
   { title: "Browse or search", text: "Find textbooks, electronics and dorm essentials from campus sellers.", icon: Search },
   { title: "Request to buy", text: "For a negotiable item, confirm your request to share your saved profile contact with the seller.", icon: Phone },
@@ -11,15 +12,37 @@ export const slides = [
   { title: "Leave a review", text: "Once both people confirm completion, each can leave one review. Find your next step in My deals.", icon: Star },
 ];
 export function GuideContent() {
-  return <div className="guide-content stack"><section><h2>Buying</h2>
-    <ol className="guide-steps">
-      {slides.map(({title,text,icon: Icon}) => <li key={title}>
-        <Icon size={20} aria-hidden="true" /><div><h3>{title}</h3><p>{text}</p></div>
-      </li>)}
-    </ol></section>
-    <section><h2>Selling</h2><p>Publish with Sell item. Open Who wants this? on your listing, pick a buyer and enter the agreed price. For someone who hasn’t requested, use their exact public username. Wait for acceptance, arrange the exchange, then both mark completed and review.</p></section>
-    <section><h2>Auctions</h2><p>Place a bid before the deadline. After bidding ends, the seller chooses a bidder at that bidder’s recorded highest price. The highest bid does not guarantee purchase. The selected buyer must accept.</p></section>
-    <section><h2>Wanted</h2><p>Use Buyer forum to post what you need. Other students can message you about it. Edit or close the post when it is fulfilled. Wanted posts do not create transactions.</p><Link href="/forum/new">Post a wanted item</Link></section></div>;
+  return <div className={styles.content}>
+    <section className={styles.buying} aria-labelledby="guide-buying">
+      <div className={styles.sectionHeading}>
+        <div><p className={styles.eyebrow}>FROM DISCOVERY TO REVIEW</p><h2 id="guide-buying">Buying, step by step</h2></div>
+        <span>5 steps</span>
+      </div>
+      <ol className={styles.steps}>
+        {slides.map(({title,text,icon: Icon}, index) => <li key={title}>
+          <span className={styles.stepNumber}>{String(index + 1).padStart(2, "0")}</span>
+          <div className={styles.stepBody}>
+            <Icon size={22} strokeWidth={1.7} aria-hidden="true" />
+            <div><h3>{title}</h3><p>{text}</p></div>
+          </div>
+        </li>)}
+      </ol>
+    </section>
+    <div className={styles.details}>
+      <section className={styles.detailCard}><p className={styles.eyebrow}>FOR SELLERS</p><h2>Selling</h2>
+        <p>Publish with Sell item. Open Who wants this? on your listing, pick a buyer and enter the agreed price. For someone who hasn’t requested, use their exact public username. Wait for acceptance, arrange the exchange, then both mark completed and review.</p>
+        <Link href="/sell">Sell an item</Link>
+      </section>
+      <section className={styles.detailCard}><p className={styles.eyebrow}>FOR BIDDERS</p><h2>Auctions</h2>
+        <p>Place a bid before the deadline. After bidding ends, the seller chooses a bidder at that bidder’s recorded highest price. The highest bid does not guarantee purchase. The selected buyer must accept.</p>
+      </section>
+      <section className={styles.detailCard}><p className={styles.eyebrow}>FOR REQUESTS</p><h2>Wanted posts</h2>
+        <p>Use Buyer forum to post what you need. Other students can message you about it. Edit or close the post when it is fulfilled. Wanted posts do not create transactions.</p>
+        <Link href="/forum/new">Post a wanted item</Link>
+      </section>
+    </div>
+    <aside className={styles.note}><strong>Good to know</strong><p>AgoraP2P does not collect payments. Students arrange payment and pickup together, then both confirm a completed exchange before reviewing each other.</p></aside>
+  </div>;
 }
 export function Welcome({ userId }: { userId: string }) {
   const [open, setOpen] = useState(false);

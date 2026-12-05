@@ -36,6 +36,7 @@
 .notification-menu { position: relative; }
 .notification-panel {
   position: absolute;
+  z-index: 3;
   top: 100%;
   right: 0;
   width: min(370px, calc(100vw - 32px));

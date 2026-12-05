@@ -812,6 +812,7 @@ select[aria-invalid="true"] {
   flex-direction: column;
   white-space: normal;
   position: absolute;
+  z-index: 3;
   right: 0;
   top: 100%;
   width: min(220px, calc(100vw - 32px));
@@ -1608,7 +1609,7 @@ body { padding-top: 0; }
 .account-category-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; min-height: 152px; background: #FAF9F680; text-align: center; }
 
 /* Compact marketplace navigation; account pages use their separate shell. */
-.header nav { padding-block: 0; }
+.header nav { z-index: 2; padding-block: 0; }
 .header nav > a, .header nav .browse-links > a, .header nav .profile-menu > button, .header nav .notification-menu > button { min-height: 36px; padding-block: 6px; }
 .brand-search-row { gap: 28px; padding-block: 6px 12px; }
 .header .wordmark { font-size: 27px; }
