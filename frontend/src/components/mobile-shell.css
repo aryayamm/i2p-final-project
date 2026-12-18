@@ -25,4 +25,13 @@
   .mobile-deals-icon { position: relative; display: flex; }
   .mobile-deals-icon .count-badge { position: absolute; top: -5px; left: 16px; font-size: 10px; background: var(--primary-dark); color: white; padding: 0 4px; }
   .market-shell .chat-dock:not(:has(.chat-panel)) { bottom: calc(80px + env(safe-area-inset-bottom)); }
+  .market-shell .listing-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .listing-card .photo-link, .listing-placeholders .skeleton { aspect-ratio: 16 / 9; }
+  .listing-card .listing-copy { padding: 14px 16px; gap: 8px; }
+  .listing-card .listing-copy h2 { font-size: 18px; }
+  .listing-card .listing-copy h2 a { min-height: 0; }
+  .listing-card .card-seller { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+  .listing-card .card-seller > a { min-width: 0; max-width: 100%; }
+  .market-layout { row-gap: 16px; }
+  .market-heading h1 { font-size: 30px; }
 }
