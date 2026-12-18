@@ -18,10 +18,7 @@ export function Notifications({ inbox, error, verified }: {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const pointerDown = useRef(false);
-  function show() { clearTimeout(timer.current); setOpen(true); }
-  function close() { clearTimeout(timer.current); setOpen(false); }
+  function close() { setOpen(false); }
   useEffect(() => {
     const outside = (e: PointerEvent) => {
       if (!root.current?.contains(e.target as Node)) close();
@@ -36,20 +33,13 @@ export function Notifications({ inbox, error, verified }: {
     return () => {
       document.removeEventListener("pointerdown", outside);
       document.removeEventListener("keydown", escape);
-      clearTimeout(timer.current);
     };
   }, [open]);
   return <div className="notification-menu" ref={root}
-    onPointerEnter={e => { if (e.pointerType === "mouse") show(); }}
-    onPointerLeave={e => { if (e.pointerType === "mouse") timer.current = setTimeout(close, 150); }}
-    onFocus={() => { if (!pointerDown.current) show(); }}
     onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) close(); }}>
     <button className="nav-icon" ref={trigger} aria-expanded={open} aria-controls={open ? "notifications-panel" : undefined}
       aria-label={`Notifications, ${inbox.count} need action`}
-      onPointerDown={() => { pointerDown.current = true; }}
-      onPointerUp={() => { pointerDown.current = false; }}
-      onPointerCancel={() => { pointerDown.current = false; }}
-      onClick={() => { clearTimeout(timer.current); setOpen(value => !value); }}>
+      onClick={() => setOpen(value => !value)}>
       <Bell size={20} aria-hidden="true"/><span className="count-badge">{inbox.count}</span>
     </button>
     {open && <section id="notifications-panel" className="notification-panel" aria-label="Notifications">
