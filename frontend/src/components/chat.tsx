@@ -620,8 +620,8 @@ export function ChatLauncher() {
           onClick={() => setOpen(true)}
         >
           <MessagesSquare size={20} />
-          Chats
-          {count > 0 && <span aria-label={count + " unread"}>{count}</span>}
+          <span className="chat-label">Chats</span>
+          {count > 0 && <span className="chat-unread" aria-label={count + " unread"}>{count > 99 ? "99+" : count}</span>}
         </button>
       )}
     </div>

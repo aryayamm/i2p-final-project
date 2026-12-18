@@ -47,9 +47,18 @@ function Marketplace() {
         <h1>Listings</h1>
         <p className="caption">NTHU and NYCU · Arrange payment and pickup externally</p>
       </div>
-      <button className="mobile-filter-toggle" aria-expanded={filtersOpen} aria-controls="listing-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
-        <Filter size={16} /> {filtersOpen ? "Hide filters" : "Filters"}
-      </button>
+      <div className="toolbar">
+        <button className="mobile-filter-toggle" aria-expanded={filtersOpen} aria-controls="listing-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
+          <Filter size={16} /> {filtersOpen ? "Hide filters" : "Filters"}
+        </button>
+        <p className="caption" role="status">{result.loading ? "Loading listings…" : `${result.data?.total ?? 0} listings found`}</p>
+        <select aria-label="Sort listings" value={params.get("sort") || "newest"} onChange={e => change("sort", e.target.value)}>
+          <option value="newest">Newest first</option>
+          <option value="price_low">Price: low to high</option>
+          <option value="price_high">Price: high to low</option>
+          <option value="ending">Ending soonest</option>
+        </select>
+      </div>
       <aside id="listing-filters" className={`market-filter-panel${filtersOpen ? " is-open" : ""}`} aria-label="Listing filters">
         <div className="filter-heading"><h2><Filter size={18} /> Filters</h2>
           <button type="button" className="text-button" onClick={clearFilters}>Clear all</button>
@@ -96,15 +105,6 @@ function Marketplace() {
         <button className="primary mobile-filter-toggle" onClick={() => setFiltersOpen(false)}>Show results</button>
       </aside>
       <div className="content">
-        <div className="toolbar">
-          <p className="caption" role="status">{result.loading ? "Loading listings…" : `${result.data?.total ?? 0} listings found`}</p>
-          <select aria-label="Sort listings" value={params.get("sort") || "newest"} onChange={e => change("sort", e.target.value)}>
-            <option value="newest">Newest first</option>
-            <option value="price_low">Price: low to high</option>
-            <option value="price_high">Price: high to low</option>
-            <option value="ending">Ending soonest</option>
-          </select>
-        </div>
         <div className="active-filters">
           {(["category", "condition", "university", "minimum", "maximum"] as const).map(key => {
             const value = params.get(key);

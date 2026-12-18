@@ -1,6 +1,28 @@
 /* Phone navigation stays separate from the desktop header. */
 .mobile-brand, .mobile-navigation { display: none; }
+.profile-tabs .deals-label, .profile-listings-heading .phone-sell { display: none; }
+
+/* Keep form controls readable on focus in iOS, including landscape phones. */
+@media (max-width: 800px), (pointer: coarse) {
+  body .header .header-search input,
+  body :is(input, select, textarea):not([type="checkbox"], [type="radio"]) {
+    font-size: max(16px, 1rem);
+    min-width: 0;
+  }
+}
 @media (max-width: 600px) {
+  .profile-v21 .profile-tabs { gap: 2px; padding: 4px; }
+  .profile-v21 .profile-tabs button { flex: 1 0 auto; padding: 8px 4px; white-space: nowrap; min-height: 44px; }
+  .profile-tabs .transactions-label, .profile-v21 .sell-card { display: none; }
+  .profile-tabs .deals-label { display: inline; }
+  .profile-listings-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
+  .profile-listings-heading h2 { margin: 0; }
+  .profile-listings-heading .phone-sell { display: inline-flex; min-height: 44px; padding-inline: 12px; }
+  .market-shell:has(.chat-dock) .site-footer p { padding-right: 60px; }
+  .market-shell .chat-pill { position: relative; width: 48px; height: 48px; padding: 0; border-radius: 50%; }
+  .chat-pill .chat-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .chat-pill .chat-unread { position: absolute; top: -4px; right: -4px; font-size: 12px; border: 1px solid var(--border); }
+
   .market-shell { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
   .header .mobile-brand { display: block; margin-right: auto; }
   .header .mobile-brand .wordmark { font-size: 22px; gap: 8px; padding: 0; }
@@ -33,6 +55,6 @@
   .listing-card .listing-copy h2 a { min-height: 0; }
   .listing-card .card-seller { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
   .listing-card .card-seller > a { min-width: 0; max-width: 100%; }
-  .market-layout { row-gap: 16px; }
+  .market-shell .market-layout { row-gap: 14px; padding-block: 16px; }
   .market-heading h1 { font-size: 30px; }
 }

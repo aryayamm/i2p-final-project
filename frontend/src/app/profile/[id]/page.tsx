@@ -262,7 +262,10 @@ function ProfileContent({ id }: { id: string }) {
               }
             }}
           >
-            {name}
+            {name === "Transactions" ? <>
+              <span className="transactions-label">Transactions</span>
+              <span className="deals-label">Deals</span>
+            </> : name}
           </button>
         ))}
       </div>
@@ -274,13 +277,17 @@ function ProfileContent({ id }: { id: string }) {
       >
         {tab === "Listings" && (
           <section>
-            <h2>{own ? "My listings" : "Active listings"}</h2>
+            <div className="profile-listings-heading">
+              <h2>{own ? "My listings" : "Active listings"}</h2>
+              {own && <Link className="button primary phone-sell" href="/sell">+ Sell item</Link>}
+            </div>
             {own || profile.listings.length ? <ListingGrid listings={profile.listings} hideSeller showSell={own} /> :
               <p className="empty">This student has no active listings. <Link href="/marketplace">Browse the marketplace</Link>.</p>}
             {own && (
               <p className="caption mt-4">
-                Open a listing to edit, close, delete, or select a buyer.
-                Historical listings are preserved.
+                {profile.listings.length
+                  ? "Open a listing to edit, close, delete, or select a buyer. Historical listings are preserved."
+                  : "You have no active listings."}
               </p>
             )}
           </section>

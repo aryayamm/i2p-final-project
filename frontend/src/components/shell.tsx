@@ -198,7 +198,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <input
             name="q"
             aria-label="Search listings"
-            placeholder="Search textbooks, electronics, furniture…"
+            placeholder="Search campus listings…"
             maxLength={120}
           />
           <button type="submit" className="header-search-submit" aria-label="Search">
