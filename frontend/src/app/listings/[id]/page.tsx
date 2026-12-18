@@ -79,6 +79,9 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
       </div>
     );
   const own = user?.id === listing.seller.id;
+  const messageSeller = (!user || user.verified) && !own && listing.status === "available" && (
+    <ChatLink outlined target={`listing/${listing.id}`}>Message seller</ChatLink>
+  );
   const canSelect =
     own &&
     ((listing.kind === "negotiable" && listing.status === "available") ||
@@ -140,7 +143,6 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
             {listing.seed_data && <span className="caption">Seed data</span>}
           </div>
           <h1>{listing.title}</h1>
-          {(!user || user.verified) && !own && listing.status==="available" && <ChatLink target={"listing/"+listing.id}>Message seller</ChatLink>}
           <p className="caption">
             {listing.category} · {listing.condition}
           </p>
@@ -211,24 +213,31 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
                       />
                     </label>
                     <p id="minimum-bid" className="caption">Minimum bid: {money(listing.has_bids ? listing.current_price + listing.minimum_increment! : listing.price)}</p>
-                    <button className="accent" disabled={action.busy}>
-                      Place bid
-                    </button>
+                    <div className="listing-action-row">
+                      {messageSeller}
+                      <button className="primary" disabled={action.busy}>Place bid</button>
+                    </div>
                     <div id="bid-error"><ErrorText>{actionName === "bid" && action.error ? Object.values(action.fields).join(" ") || action.error : ""}</ErrorText></div>
                     <p className="caption">
                       Contact details are required to bid. <Link href={`/profile/${user.id}#edit-contact`}>Edit profile contact</Link>
                     </p>
                   </form>
                 ) : (
-                  <Link className="button primary" href={user ? "/verify-email" : `/login?next=/listings/${id}`}>
+                  <div className="listing-action-row">
+                    {messageSeller}
+                    <Link className="button primary" href={user ? "/verify-email" : `/login?next=/listings/${id}`}>
                     {user ? "Verify your university email to bid" : "Log in to bid"}
-                  </Link>
+                    </Link>
+                  </div>
                 ))}
             </>
           )}
         </section>
         {!own && listing.kind === "negotiable" && listing.status === "available" &&
-          <BuyerRequest key={`${id}:${user?.id}:${listing.request_status}`} listing={listing} reload={result.reload} />}
+          <div className="listing-action-row">
+            {messageSeller}
+            <BuyerRequest key={`${id}:${user?.id}:${listing.request_status}`} listing={listing} reload={result.reload} />
+          </div>}
         {listing.deal_guidance && <section className="next-step stack small-gap"><h2>{listing.deal_guidance.title}</h2><p>{listing.deal_guidance.message}</p>{listing.deal_guidance.copy_value && <CopyUsername value={listing.deal_guidance.copy_value} />}</section>}
         <section className="stack small-gap">
           <h2>Seller</h2>

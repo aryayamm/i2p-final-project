@@ -123,10 +123,12 @@ function useFeed<T>(path: string | null, delay: number) {
   return { data, error, reload };
 }
 export function ChatLink({
+  outlined = false,
   target,
   children,
 }: {
   target: string;
+  outlined?: boolean;
   children: React.ReactNode;
 }) {
   const { user } = useSession(),
@@ -134,7 +136,7 @@ export function ChatLink({
     router = useRouter();
   return (
     <Link
-      className="button primary chat-action"
+      className={outlined ? "button chat-action message-outline" : "button primary chat-action"}
       href={
         user
           ? href(target)
@@ -154,6 +156,7 @@ export function ChatLink({
           );
       }}
     >
+      {outlined && <MessagesSquare size={16} aria-hidden="true" />}
       {children}
     </Link>
   );

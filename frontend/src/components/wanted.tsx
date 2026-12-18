@@ -159,8 +159,12 @@ export function WantedPost({
           ? `Budget: ${money(post.budget)}`
           : "No budget specified"}
       </p>
-      <Identity person={post.owner} />
-      {(!user || user.verified) && user?.id !== post.owner.id && post.status==="open" && <ChatLink target={"forum/"+post.id}>Message author</ChatLink>}
+      <div className="wanted-author-row">
+        <Identity person={post.owner} />
+        {(!user || user.verified) && user?.id !== post.owner.id && post.status === "open" && (
+          <ChatLink outlined target={`forum/${post.id}`}>Message author</ChatLink>
+        )}
+      </div>
       {post.images.length > 0 && (
         <div className="wanted-images">
           {post.images.map((photo) => (
