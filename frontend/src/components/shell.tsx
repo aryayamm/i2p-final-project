@@ -7,8 +7,9 @@ import { SellLink } from "./sell-link";
 import { Welcome } from "./getting-started";
 import { Notifications } from "./notifications";
 import "./header-dialog.css";
+import "./mobile-shell.css";
 import type { ActionInbox } from "@/lib/types";
-import { Handshake, Search } from "lucide-react";
+import { Handshake, Search, Store, MessageSquare, Plus } from "lucide-react";
 import { Avatar } from "./ui";
 import { api, send, useAction } from "@/lib/api";
 import type { SessionUser } from "@/lib/types";
@@ -40,7 +41,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const logout = useAction();
-  const [browseOpen, setBrowseOpen] = useState(false);
   const [menu, setMenu] = useState(false);
   const [hovered, setHovered] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -97,11 +97,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <a className="skip" href="#content">
         Skip to content
       </a>
-      <div className={accountPage ? "account-shell" : undefined}>
+      <div className={accountPage ? "account-shell" : "market-shell"}>
       {accountPage ? <header className="account-navigation"><Wordmark /><Link href="/marketplace">← Browse marketplace</Link></header> : <header className="header">
         <nav aria-label="Main navigation">
-          <button className="browse-menu-toggle" aria-expanded={browseOpen} aria-controls="browse-links" onClick={() => setBrowseOpen(!browseOpen)}>Menu</button>
-          <div id="browse-links" className={browseOpen ? "browse-links expanded" : "browse-links"} onClick={() => setBrowseOpen(false)}>
+          <div className="mobile-brand"><Wordmark /></div>
+          <div className="browse-links">
           <Link aria-current={path === "/marketplace" ? "page" : undefined} href="/marketplace">
             Marketplace
           </Link>
@@ -228,6 +228,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
       )}
       {user && !accountPage && <Welcome key={user.id} userId={user.id} />}
       <main id="content">{children}</main>
+      {!accountPage && <nav className="mobile-navigation" aria-label="Mobile navigation">
+        <Link href="/marketplace" aria-current={path === "/" || path.startsWith("/marketplace") || path.startsWith("/listings/") ? "page" : undefined}><Store size={22} aria-hidden="true" /><span>Marketplace</span></Link>
+        <Link href="/forum" aria-current={path.startsWith("/forum") ? "page" : undefined}><MessageSquare size={22} aria-hidden="true" /><span>Buyer forum</span></Link>
+        <SellLink className="mobile-sell" current={path === "/sell"}><Plus size={22} aria-hidden="true" /><span>Sell item</span></SellLink>
+        <Link href="/deals" aria-current={path === "/deals" ? "page" : undefined} aria-label={`My deals${inbox.count ? `, ${inbox.count} need action` : ""}`}><span className="mobile-deals-icon"><Handshake size={22} aria-hidden="true" />{inbox.count > 0 && <span className="count-badge" aria-hidden="true">{inbox.count > 99 ? "99+" : inbox.count}</span>}</span><span>My deals</span></Link>
+      </nav>}
       {user?.verified && !accountPage && path !== "/messages" && <ChatLauncher key={user.id}/>}
       {!accountPage && <footer className="site-footer">
         <div className="site-footer-inner">

@@ -1291,7 +1291,6 @@ body { padding-top: 0; }
 }
 .header nav { position: relative; gap: 6px; padding-block: 3px; }
 .browse-links { display: flex; align-items: center; gap: 8px; margin-right: auto; }
-.header nav .browse-menu-toggle { display: none; }
 .brand-search-row {
   gap: clamp(12px, 4vw, 56px);
   padding-block: 12px 24px;
@@ -1303,13 +1302,11 @@ body { padding-top: 0; }
 .header .wordmark img { height: 44px; }
 .header nav > a,
 .header nav .browse-links > a,
-.header nav .browse-menu-toggle,
 .header nav .notification-menu > button,
 .header nav .profile-menu > button { color: var(--surface); }
 .header nav > a:hover,
 .header nav .browse-links > a:hover,
 .header nav .browse-links > a[aria-current="page"],
-.header nav .browse-menu-toggle:hover,
 .header nav .notification-menu > button:hover,
 .header nav .profile-menu > button:hover { background: var(--primary-dark); color: var(--surface); }
 .header .profile-dropdown, .header .notification-panel { color: var(--text); }
@@ -1340,7 +1337,6 @@ body { padding-top: 0; }
 .header .header-search :is(input, button):focus-visible { outline-color: var(--primary-dark); outline-offset: -2px; }
 .header :is(.profile-dropdown, .notification-panel) :is(a, button):focus-visible { outline-color: var(--primary-dark); }
 @media (max-width: 600px) {
-  .header .browse-links.expanded { background: var(--primary); }
   .brand-search-row { gap: 8px; padding-block: 8px 16px; }
   .header .wordmark img { height: 32px; }
   .header .header-search { padding-left: 8px; gap: 4px; }
@@ -1396,13 +1392,7 @@ body { padding-top: 0; }
   .market-layout .listing-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 600px) {
-  .header nav .browse-menu-toggle { display: inline-flex; margin-right: auto; }
   .browse-links { display: none; }
-  .browse-links.expanded {
-    position: absolute; z-index: 1; top: 100%; left: 0;
-    display: grid; padding: 8px; border-radius: var(--radius);
-    background: var(--surface); box-shadow: var(--shadow-panel);
-  }
   .brand-search-row .wordmark span { display: none; }
   .market-layout .listing-grid { grid-template-columns: minmax(0, 1fr); }
   .market-layout .toolbar { flex-wrap: wrap; }
@@ -1424,7 +1414,6 @@ body { padding-top: 0; }
   .market-layout .toolbar select { max-width: 100%; }
 }
 
-.header nav .browse-menu-toggle { background: transparent; border-color: transparent; }
 
 /* Listing detail only: keep shared transaction and profile layouts intact. */
 .listing-detail-page { max-width: 1240px; margin: auto; padding: 28px 32px 48px; }

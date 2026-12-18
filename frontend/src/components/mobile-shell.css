@@ -1,0 +1,28 @@
+/* Phone navigation stays separate from the desktop header. */
+.mobile-brand, .mobile-navigation { display: none; }
+@media (max-width: 600px) {
+  .market-shell { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
+  .header .mobile-brand { display: block; margin-right: auto; }
+  .header .mobile-brand .wordmark { font-size: 22px; gap: 8px; padding: 0; }
+  .header .mobile-brand .wordmark span { display: inline; }
+  .header .mobile-brand .wordmark img { height: 28px; }
+  .header > nav { padding-block: 4px; }
+  .header .brand-search-row > .wordmark, .header .header-deals { display: none; }
+  .header .brand-search-row .header-search { width: 100%; max-width: none; }
+  .mobile-navigation {
+    position: fixed; inset: auto 0 0; z-index: 40;
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 4px max(8px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(8px, env(safe-area-inset-left));
+    border-top: 1px solid var(--border); background: var(--surface);
+  }
+  .mobile-navigation > a {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 60px; gap: 4px; padding: 4px 0; border-radius: 6px;
+    font-size: 11px; line-height: 1.3; text-decoration: none; color: var(--muted);
+  }
+  .mobile-navigation > a[aria-current="page"] { background: var(--primary-tint); color: var(--primary-dark); font-weight: 700; }
+  .mobile-navigation > a:focus-visible { outline: 2px solid var(--primary); outline-offset: -3px; }
+  .mobile-deals-icon { position: relative; display: flex; }
+  .mobile-deals-icon .count-badge { position: absolute; top: -5px; left: 16px; font-size: 10px; background: var(--primary-dark); color: white; padding: 0 4px; }
+  .market-shell .chat-dock:not(:has(.chat-panel)) { bottom: calc(80px + env(safe-area-inset-bottom)); }
+}
