@@ -365,11 +365,10 @@ body:has(.chat-dock) main {
   border: 1px solid var(--primary);
 }
 .button.message-outline:hover { background: var(--primary-tint); }
-.listing-action-row, .wanted-author-row {
+.listing-action-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px 16px;
 }
 .listing-action-row > .stack { align-items: flex-start; }
-.wanted-author-row { justify-content: space-between; margin-block: 8px; }

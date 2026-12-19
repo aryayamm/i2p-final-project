@@ -19,7 +19,7 @@ type RequestRow = {
 export function BuyerRequest({ listing, reload }: { listing: Listing; reload: () => void }) {
   const { user, loading } = useSession();
   const [dialog, setDialog] = useState<"request" | "withdraw" | null>(null);
-  const [updated, setUpdated] = useState(false);
+  const [confirmation, setConfirmation] = useState("");
   const [contactError, setContactError] = useState(false);
   const lock = useRef(false);
   const action = useAction();
@@ -44,7 +44,7 @@ export function BuyerRequest({ listing, reload }: { listing: Listing; reload: ()
           if (error instanceof ApiError && error.requiresProfileContact) setContactError(true);
           throw error;
         }
-        setUpdated(true);
+        setConfirmation(dialog === "withdraw" ? "Request withdrawn." : "Request sent.");
         setDialog(null);
         reload();
       });
@@ -52,7 +52,7 @@ export function BuyerRequest({ listing, reload }: { listing: Listing; reload: ()
   }
   return <div className="stack small-gap">
     {listing.requires_profile_contact && <p className="contact-warning">Add a profile contact before requesting this item. {profileLink}</p>}
-    {updated ? <p role="status">{listing.can_withdraw ? "Request withdrawn." : "Request sent."}</p> :
+    {confirmation ? <p role="status">{confirmation}</p> :
       listing.request_status === "pending" ? <>
         <p role="status">Request sent</p>
         {listing.can_withdraw && <button className="ghost request-withdraw" onClick={() => open("withdraw")}>Withdraw request</button>}

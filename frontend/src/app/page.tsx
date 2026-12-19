@@ -25,7 +25,7 @@ export default function Home() {
         <h2>Trading on campus</h2>
         <div>
           <article><BadgeCheck aria-hidden="true" /><h3>University email verification</h3><p>Verify your NTHU or NYCU email before posting or bidding.</p></article>
-          <article><ContactRound aria-hidden="true" /><h3>Contact details</h3><p>Verified members can request listing and wanted-post contacts. Only the buyer and seller can see their dealâ€™s contact card.</p></article>
+          <article><ContactRound aria-hidden="true" /><h3>Contact details</h3><p>Verified members can request listing and wanted-post contacts. Only the buyer and seller can see the contact card for their deal.</p></article>
           <article><Wallet aria-hidden="true" /><h3>Payment at handoff</h3><p>You arrange payment directly with the other student. AgoraP2P never collects it.</p></article>
         </div>
       </section>

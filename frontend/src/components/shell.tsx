@@ -61,6 +61,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let alive = true; let busy = false;
     setInbox({count: 0, items: []});
+    setInboxError("");
     if (!user?.verified) return;
     const refreshActions = async () => {
       if (document.hidden || busy) return;

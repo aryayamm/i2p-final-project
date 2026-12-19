@@ -514,22 +514,6 @@ section h2 {
   line-height: 1.5;
   padding: 8px 12px;
 }
-.wanted-post {
-  padding: var(--space-6);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
-  background: var(--surface);
-}
-.wanted-post h2 {
-  margin: 8px 0;
-}
-.wanted-post summary {
-  cursor: pointer;
-  color: var(--primary);
-  margin-top: var(--space-2);
-  border-top: 1px solid var(--border);
-}
 .table-wrap {
   overflow-x: auto;
 }
@@ -702,10 +686,6 @@ button.accent:hover,
 }
 .warning {
   color: var(--warning-text);
-}
-.wanted-post {
-  border-left: 4px solid var(--accent);
-  padding-left: 16px;
 }
 
 /* Shared interaction and layout rules. */
@@ -1059,19 +1039,6 @@ summary {
   padding: var(--space-4);
   border: 1px solid var(--border);
 }
-.wanted-images {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 16px;
-}
-.wanted-images img {
-  width: 144px;
-  height: 108px;
-  object-fit: cover;
-  border-radius: var(--radius);
-  border: 1px solid var(--border);
-}
 .upload-preview {
   margin: 0;
 }
@@ -1217,8 +1184,8 @@ summary {
 }
 .filters form { gap: var(--space-4); }
 .feed > form.row { margin-bottom: var(--space-6); }
-.wanted-post + .wanted-post, .review + .review { margin-top: var(--space-4); }
-.wanted-post h2, .deal-row h3, .guide-steps h3 { font-size: var(--type-section); font-weight: 600; line-height: 1.3; }
+.review + .review { margin-top: var(--space-4); }
+.deal-row h3, .guide-steps h3 { font-size: var(--type-section); font-weight: 600; line-height: 1.3; }
 .auth-page, .editor-panel, .guide-content > section {
   border: 1px solid var(--border);
   border-radius: var(--radius-card);

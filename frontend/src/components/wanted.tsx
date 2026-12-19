@@ -1,4 +1,5 @@
 "use client";
+import "./wanted.css";
 import { ChatLink } from "./chat";
 import { ProfileContactFields } from "@/components/profile-contact-fields";
 import { Modal } from "./modal";
@@ -154,17 +155,12 @@ export function WantedPost({
         </span>
       </div>
       <h2>{post.title}</h2>
-      <p>
+      <p className="wanted-budget">
         {post.budget !== null
           ? `Budget: ${money(post.budget)}`
           : "No budget specified"}
       </p>
-      <div className="wanted-author-row">
-        <Identity person={post.owner} />
-        {(!user || user.verified) && user?.id !== post.owner.id && post.status === "open" && (
-          <ChatLink outlined target={`forum/${post.id}`}>Message author</ChatLink>
-        )}
-      </div>
+      <p className="wanted-excerpt">{post.description}</p>
       {post.images.length > 0 && (
         <div className="wanted-images">
           {post.images.map((photo) => (
@@ -185,9 +181,15 @@ export function WantedPost({
           <ContactDetails endpoint={`/forum/${post.id}/contact`} />
         </div>
       </details>
-      {user?.id === post.owner.id && (
-        <button onClick={() => setEdit(true)}>Edit wanted post</button>
-      )}
+      <div className="wanted-author-row">
+        <Identity person={post.owner} />
+        {(!user || user.verified) && user?.id !== post.owner.id && post.status === "open" && (
+          <ChatLink outlined target={`forum/${post.id}`}>Message author</ChatLink>
+        )}
+        {user?.id === post.owner.id && (
+          <button onClick={() => setEdit(true)}>Edit wanted post</button>
+        )}
+      </div>
       {saved && (
         <p className="success" role="status">
           Wanted post saved.
