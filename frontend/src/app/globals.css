@@ -1216,6 +1216,14 @@ summary {
   padding-block: var(--space-3);
   border-block: 1px solid var(--control-border);
 }
+.deal-summary-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .transaction-page .next-step button.primary { align-self: flex-start; }
 .transaction-page .deal-tools button { font-size: var(--type-caption); padding-inline: var(--space-2); min-height: var(--control-height); }
 .contact-warning { background: var(--surface); color: var(--warning-text); padding: var(--space-3); border-inline-start: 3px solid currentColor; }

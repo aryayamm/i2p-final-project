@@ -50,14 +50,14 @@ export function send<T>(path: string, data?: unknown, method = "POST") {
   });
 }
 export function useResource<T>(path: string | null) {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState("");
+  const [result, setResult] = useState<{ path: string; data: T | null; error: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
   const reload = useCallback(() => setRevision((value) => value + 1), []);
   useEffect(() => {
     let alive = true;
     if (!path) {
+      setResult(null);
       setLoading(false);
       return;
     }
@@ -65,12 +65,15 @@ export function useResource<T>(path: string | null) {
     api<T>(path)
       .then((value) => {
         if (alive) {
-          setData(value);
-          setError("");
+          setResult({ path, data: value, error: "" });
         }
       })
       .catch((error) => {
-        if (alive) setError(error.message);
+        if (alive) setResult((previous) => ({
+          path,
+          data: previous?.path === path ? previous.data : null,
+          error: error.message,
+        }));
       })
       .finally(() => {
         if (alive) setLoading(false);
@@ -79,7 +82,13 @@ export function useResource<T>(path: string | null) {
       alive = false;
     };
   }, [path, revision]);
-  return { data, error, loading, reload };
+  const current = result?.path === path ? result : null;
+  return {
+    data: current?.data ?? null,
+    error: current?.error ?? "",
+    loading: path !== null && (loading || !current),
+    reload,
+  };
 }
 export function useAction() {
   const [fields, setFields] = useState<Record<string, string>>({});

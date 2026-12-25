@@ -60,9 +60,9 @@ function TransactionContent({ id }: { id: string }) {
           <h2>What to do now</h2>
           <p>{tx.next_action.message}</p>
           <div className="deal-summary">
-            <div><Link href={`/listings/${tx.listing.id}`}>{tx.listing.title}</Link>
-              <ChatLink target={"deal/"+tx.id}>Message {user?.id===tx.seller.id?"buyer":"seller"}</ChatLink>
+            <div className="deal-summary-item"><Link href={`/listings/${tx.listing.id}`}>{tx.listing.title}</Link>
               <p className="caption">{tx.listing.condition} · {tx.listing.category}</p>
+              <ChatLink outlined target={"deal/"+tx.id}>Message {user?.id===tx.seller.id?"buyer":"seller"}</ChatLink>
             </div>
             <div><span className="caption">{tx.listing.kind === "auction" ? "Recorded bid" : "Agreed price"}</span>
               <p className="price">{money(tx.price)}</p>
