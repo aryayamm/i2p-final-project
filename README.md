@@ -4,7 +4,7 @@ I2P final project — Arya, Andrew, and Isaiah.
 
 A working classroom MVP for NTHU and NYCU: negotiable listings, seller-selected auctions, wanted posts, in-app messaging, and two-party completion/reviews. Payment and pickup are arranged between students.
 
-## Run locally first (or not, idk)
+## Run locally first
 
 No provider accounts are needed for the local core flows. Use PostgreSQL, local development email links, and optional photo/AI integrations. No substitute prices or fake uploads are generated when keys are absent.
 
