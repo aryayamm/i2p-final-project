@@ -1047,6 +1047,49 @@ for owner, campus, title, category, budget, description in GRADUATION_WANTED:
             f"Seed data: {description} Can meet at the {campus} library entrance.",
         )
     )
+MORE_STUDENTS = [
+    ("amber_lin", "Amber Lin", "NTHU"),
+    ("ben_huang", "Ben Huang", "NYCU"),
+    ("cindy_chen", "Cindy Chen", "NTHU"),
+    ("derek_wu", "Derek Wu", "NYCU"),
+    ("ella_tseng", "Ella Tseng", "NTHU"),
+    ("frank_lo", "Frank Lo", "NYCU"),
+    ("hana_liu", "Hana Liu", "NTHU"),
+    ("ian_kuo", "Ian Kuo", "NYCU"),
+    ("jenny_liu", "Jenny Liu", "NTHU"),
+    ("kai_chang", "Kai Chang", "NYCU"),
+]
+MORE_LISTINGS = [
+    ("Statistics textbook", "Books", 320, "Introductory statistics book with tidy pencil notes."),
+    ("Wireless mouse", "Electronics", 200, "Bluetooth mouse with working scroll wheel and battery cover."),
+    ("Folding desk stool", "Furniture", 280, "Sturdy compact stool suitable for a small dorm room."),
+    ("USB desk lamp", "Electronics", 180, "Adjustable reading lamp with a working USB cable."),
+    ("Dorm laundry basket", "Home & Dorm", 120, "Clean collapsible basket with carrying handles."),
+    ("Badminton shuttle tubes", "Sports", 150, "Two tubes of unused practice shuttlecocks."),
+    ("Canvas pencil case", "Stationery & Supplies", 70, "Washed pencil case with a working zip."),
+    ("Ukulele gig bag", "Musical Instruments", 220, "Padded bag suitable for a soprano ukulele."),
+    ("Reusable lunch bag", "Kitchen & Dining", 100, "Clean insulated lunch bag with shoulder strap."),
+    ("Cycling front light", "Bikes & Scooters", 130, "Rechargeable bicycle light with a handlebar mount."),
+]
+MORE_WANTED = [
+    ("Calculus practice book", "Books", 300),
+    ("USB-C charging cable", "Electronics", 150),
+    ("Small bedside table", "Furniture", 450),
+    ("Portable desk fan", "Appliances", 250),
+    ("Dorm storage boxes", "Home & Dorm", 200),
+    ("Badminton racket cover", "Sports", 120),
+    ("Scientific calculator case", "Stationery & Supplies", 100),
+    ("Guitar foot rest", "Musical Instruments", 200),
+    ("Reusable food container", "Kitchen & Dining", 180),
+    ("Bicycle rear light", "Bikes & Scooters", 150),
+]
+for (username, name, campus), (title, category, price, description), (wanted_title, wanted_category, budget) in zip(MORE_STUDENTS, MORE_LISTINGS, MORE_WANTED):
+    DEMO_USERS.append((f"{username}@{campus.lower()}.edu.tw", username, name, campus))
+    DEMO_LISTINGS.append((username, title, category, "Good", price, "negotiable",
+        None, None, f"Seed data: {campus} library entrance",
+        "Seed data for classroom testing. " + description))
+    DEMO_WANTED.append((username, wanted_title, wanted_category, budget,
+        f"Seed data: looking for {wanted_title.lower()} for campus use. Can meet at the {campus} library entrance."))
 
 
 def seed():
